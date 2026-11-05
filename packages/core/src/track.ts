@@ -258,10 +258,13 @@ export function computeMetrics(track: Track): Metrics {
   const elapsedTime = last.time - first.time;
   // Only encode a polyline when the track has GPS; indoor runs have none, and
   // a missing polyline is how the app flags an activity as indoor.
-  const hasGps = pts.some((p) => p.lat != null && p.lon != null);
-  const encoded = hasGps
-    ? polyline.encode(pts.map((p) => [p.lat!, p.lon!]))
-    : undefined;
+  // Samples before the first GPS fix have no latlng; encoding them as NaN
+  // zeroes the deltas and drops the route's origin, shifting it to (0, 0).
+  const gps = pts.filter((p) => p.lat != null && p.lon != null);
+  const encoded =
+    gps.length > 0
+      ? polyline.encode(gps.map((p) => [p.lat!, p.lon!]))
+      : undefined;
 
   return {
     distance,
