@@ -236,6 +236,30 @@ export async function setActivityThumb(
   );
 }
 
+/**
+ * Overwrite a run's route and its thumbnail. Used by resync, so a route
+ * stored wrong (e.g. before a parser fix) can be redrawn from the samples.
+ */
+export async function setActivityRoute(
+  source: ActivitySource,
+  externalId: string,
+  polyline: string,
+  userId: string = USER_ID,
+) {
+  await ddb.send(
+    new UpdateCommand({
+      TableName: tableName(),
+      Key: { pk: userPk(userId), sk: activitySk(source, externalId) },
+      UpdateExpression: "SET polyline = :p, thumb = :t, updatedAt = :now",
+      ExpressionAttributeValues: {
+        ":p": polyline,
+        ":t": routeThumb(polyline),
+        ":now": new Date().toISOString(),
+      },
+    }),
+  );
+}
+
 export async function getActivity(
   source: ActivitySource,
   externalId: string,

@@ -7,6 +7,7 @@ import {
   getActivity,
   listActivities,
   setActivityBestEfforts,
+  setActivityRoute,
   type Activity,
   type ActivitySource,
 } from "@run/core/activity";
@@ -29,7 +30,7 @@ import {
   getExtras,
   putChartSeries,
 } from "@run/core/workout";
-import { buildChartSeries } from "@run/core/track";
+import { buildChartSeries, computeMetrics } from "@run/core/track";
 import {
   fetchActivityDetails as fetchGarminActivityDetails,
   getValidAccessToken as getGarminAccessToken,
@@ -174,8 +175,9 @@ app.get("/activities/:source/:externalId", async (c) => {
 });
 
 // Re-fetch one activity's detail samples from Garmin and (re)store its chart
-// series. Older runs imported without samples show a map but no pace chart —
-// this backfills the series for that single activity. Stats are untouched.
+// series and route. Older runs imported without samples show a map but no
+// pace chart — this backfills the series for that single activity, and
+// redraws a route stored wrong. Stats are untouched.
 app.post("/activities/:source/:externalId/resync", async (c) => {
   if (!isAuthorized(c.req.header())) {
     return c.json({ error: "unauthorized" }, 401);
@@ -199,6 +201,9 @@ app.post("/activities/:source/:externalId/resync", async (c) => {
   }
   const series = buildChartSeries(track);
   await putChartSeries(source, externalId, series);
+  // Only when the samples have GPS: an indoor run keeps no route.
+  const { polyline } = computeMetrics(track);
+  if (polyline) await setActivityRoute(source, externalId, polyline);
   // Now that the samples exist, the run's records can be exact rather than
   // snapped to kilometre boundaries.
   await setActivityBestEfforts(
