@@ -34,7 +34,7 @@ import {
   type PaceBand,
 } from "./sections.ts";
 
-const MODEL = "claude-sonnet-5";
+const MODEL = "claude-opus-5-5";
 
 type AnalyzeRequest = { source: string; externalId: string };
 
@@ -290,12 +290,12 @@ export async function buildAnalysisRequest(
     model: MODEL,
     // A ceiling, not a cost: the response is boundaries plus a few sentences.
     max_tokens: 16000,
-    // Sonnet 5 runs adaptive thinking by default; this is a single structured
-    // response over pre-digested data, so skip the thinking spend.
-    thinking: { type: "disabled" },
     system: ANALYSIS_SYSTEM,
-    // Structured outputs guarantee the response matches the schema.
+    // Opus 5.5 always thinks (disabling it is a 400); effort sets how much.
+    // Medium is enough to settle a verdict before writing, and stays well
+    // inside the 120 s Lambda timeout. Structured outputs guarantee the schema.
     output_config: {
+      effort: "medium",
       format: { type: "json_schema", schema: ANALYSIS_SCHEMA },
     },
     messages: [

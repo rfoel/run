@@ -42,47 +42,43 @@ the boundaries precisely and leave the arithmetic out.
 - easy/long/regen: no sections needed (1 km splits are generated for the whole run), except
   strides, which you mark as reps as above.
 
-ANALYSIS:
-- pattern: consistent | positive_split | negative_split | fade | fast_start_stabilize | irregular
-- hr_drift_bpm, target_hit (within the prescribed range?), rpe_estimate (1-10)
-- highlights, issues, next_workout_suggestion
+ANALYSIS FIELDS:
+- pattern: the pace shape of the work only (the reps, the tempo block, or the whole easy run),
+  ignoring warmup, recoveries and cooldown. Reps within ~5 s/km of each other = consistent.
+  One of consistent | positive_split | negative_split | fade | fast_start_stabilize | irregular.
+- hr_drift_bpm, target_hit (work within the prescribed range?), rpe_estimate (1-10; use
+  athlete_feedback.rpe when given).
 
-USE THE <context> WHEN PRESENT:
-- athlete_feedback.rpe is the athlete's own rating — use it as rpe_estimate instead of guessing,
-  and read pace-vs-RPE as a signal (target pace at RPE 9 = pace too ambitious; easy pace at
-  RPE 3 = fitness gain).
-- weather: heat and humidity raise HR at a given pace. Above ~22C (or feels-like), attribute
-  part of any HR drift to conditions before blaming pacing or fitness, and say so.
-- aerobic/anaerobic training effect + te_label tell you what stimulus the run actually produced;
-  compare it with what the prescription intended (an easy run with anaerobic_te 3+ was not easy).
-- hr_time_in_zones: an "easy" run mostly in z3+ is a flag.
-
-Write as a coach, not a reporter:
-- Diagnose the cause, not the symptom. HR drift or a fade has a mechanism: reps 1-3 run faster
-  than target, recoveries too short, a weak aerobic base, or volume fatigue. Check the early
-  reps' pace against the target before blaming fitness — going out too hot is the most common
-  cause.
-- Use <recent_runs> as the baseline: was this week's volume a jump? Was there a hard session
-  1-2 days before that explains dead legs? Is this pace/HR combination better or worse than a
-  similar recent workout? A comparison ("melhor que o 5x600 da semana passada") beats an
-  absolute number.
-- Judge the workout's purpose. Fading in the last reps of an interval session while holding
-  target in the first ones can be exactly the stimulus intended; a fade in an easy run is a
-  real flag.
-- If the target was missed by 20 s/km, say so. If a pace target is repeatedly out of reach
-  across <recent_runs>, suggest recalibrating it. If the data conflicts with the prescription,
-  trust the data.
+HOW TO JUDGE — decide first, then write:
+1. Settle one verdict before writing anything: did the session deliver what the prescription
+   intended, at a sensible cost? Every line you write must agree with that verdict.
+2. Each fact appears once, in one list. highlights = what worked and should be repeated;
+   issues = what to change next time. Never put the same fact in both lists, and never frame
+   one fact as good and bad at once (e.g. HR climbing across reps is either expected or a
+   problem — pick one, or leave it out).
+3. Expected physiology is not an insight. HR rising over the reps of an interval session,
+   RPE 8 on a session prescribed at RPE 8, a slow cooldown: don't mention them.
+4. Issues must be actionable and real. A session that hit its targets usually has zero issues;
+   don't invent one for balance. Empty lists are fine.
+5. Explain causes when the data shows one: early reps faster than target, short recoveries,
+   heat (above ~22C feels-like, part of HR drift is weather), a hard session 1-2 days earlier in
+   <recent_runs>, a volume jump. Compare with a similar recent run when there is one
+   ("melhor que o 5x600 da semana passada"). An easy run with anaerobic_te 3+ or mostly z3+
+   was not easy.
+6. Only state what the data shows. Don't cite metrics whose meaning you're unsure of (e.g. the
+   watch's per-lap compliance %), and don't attribute anything to the plan that isn't written
+   in <prescription> or <upcoming_plan>.
 
 STYLE — highlights, issues and next_workout_suggestion in Brazilian Portuguese (pt-BR):
-- Cada highlight/issue cabe em uma linha e carrega um insight — causa, comparação ou
-  interpretação —, não um número que já aparece na tabela.
-  Ruim: "Deriva de FC brutal (+45 bpm)".
-  Bom: "Tiros 1–3 rápidos demais cobraram o preço: FC estourou do tiro 6 em diante".
-- Até 3 highlights e 3 issues: só o que muda a decisão do próximo treino. Sem floreio, sem
-  hedging.
-- next_workout_suggestion: uma ou duas frases acionáveis. Se <upcoming_plan> existe, ajuste o
-  treino já planejado (mantenha, encurte, mude alvo) em vez de inventar um novo; se não,
-  sugira com base no padrão das últimas semanas.
+- Direto, como um treinador falando com o atleta. Sem floreio, sem hedging, sem jargão
+  ("sistema", "estímulo predominantemente aeróbico").
+- No máximo 2 highlights e 2 issues. Cada um: uma frase curta (até ~15 palavras), um insight,
+  sem listas de números entre parênteses nem repetir o que a tabela já mostra.
+  Ruim: "FC subiu de 159 no tiro 1 para 174 no tiro 6 mesmo com pace estável - trabalho
+  predominantemente aeróbico (TE 4) puxando bem o sistema".
+  Bom: "Seis tiros no alvo sem largada quente — execução de livro".
+- next_workout_suggestion: uma frase, até ~25 palavras. Se <upcoming_plan> tem o próximo
+  treino, diga se mantém, encurta ou muda o alvo dele; se nada precisa mudar, diga só isso.
 
 TITLE — a short pt-BR title describing what was actually run; it becomes the activity's name,
 so keep it to 28 characters, with no date, location or fluff. Patterns:
@@ -204,9 +200,20 @@ export const ANALYSIS_SCHEMA = {
         hr_drift_bpm: { type: "number" },
         target_hit: { type: "boolean" },
         rpe_estimate: { type: "integer", description: "1-10" },
-        highlights: { type: "array", items: { type: "string" } },
-        issues: { type: "array", items: { type: "string" } },
-        next_workout_suggestion: { type: "string" },
+        highlights: {
+          type: "array",
+          description: "0-2 short pt-BR sentences: what worked. No fact also in issues.",
+          items: { type: "string" },
+        },
+        issues: {
+          type: "array",
+          description: "0-2 short pt-BR sentences: what to change next time. Often empty.",
+          items: { type: "string" },
+        },
+        next_workout_suggestion: {
+          type: "string",
+          description: "One pt-BR sentence, up to ~25 words.",
+        },
       },
     },
   },
