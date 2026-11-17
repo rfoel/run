@@ -4,8 +4,12 @@ import SwiftUI
 
 struct ActivityDetailView: View {
     let activity: Activity
+    @Environment(Store.self) private var store
     @State private var detail: ActivityDetail?
     @State private var error: Error?
+    @State private var analyzing = false
+    @State private var analyzeError: String?
+    @State private var askToken = false
 
     private var a: Activity { detail?.activity ?? activity }
 
@@ -25,6 +29,7 @@ struct ActivityDetailView: View {
                 }
                 if let insights = detail?.analysis?.analysis.analysis {
                     AnalysisCard(insights: insights)
+                        .opacity(analyzing ? 0.5 : 1)
                 }
                 if detail == nil && error == nil {
                     ProgressView().padding()
@@ -39,7 +44,46 @@ struct ActivityDetailView: View {
         .background { AppBackground() }
         .navigationTitle(a.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        if store.writeToken == nil { askToken = true } else { Task { await reanalyze() } }
+                    } label: {
+                        Label(detail?.analysis == nil ? "Analisar" : "Refazer análise", systemImage: "sparkles")
+                    }
+                    .disabled(analyzing || detail?.series == nil)
+                } label: {
+                    if analyzing { ProgressView() } else { Label("Mais", systemImage: "ellipsis") }
+                }
+            }
+        }
+        .sheet(isPresented: $askToken) {
+            TokenSheet { Task { await reanalyze() } }
+        }
+        .alert("Não deu para analisar", isPresented: .init(get: { analyzeError != nil }, set: { if !$0 { analyzeError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(analyzeError ?? "")
+        }
         .task { await load() }
+    }
+
+    private func reanalyze() async {
+        guard let token = store.writeToken else { return }
+        analyzing = true
+        defer { analyzing = false }
+        do {
+            try await API.analyze(source: activity.source, externalId: activity.externalId, token: token)
+            await load()
+            // The analysis renames the run; refresh the feed so the list matches.
+            await store.loadFeed()
+        } catch APIError.status(401, _) {
+            store.writeToken = nil
+            askToken = true
+        } catch {
+            if !(error is CancellationError) { analyzeError = error.localizedDescription }
+        }
     }
 
     private func load() async {
@@ -148,6 +192,8 @@ struct PaceChart: View {
     let points: [Point]
     let paceDomain: ClosedRange<Double>
     let hrDomain: ClosedRange<Double>?
+    /// The run's own distance: without this Charts rounds the axis up to the next tick, leaving a blank strip after the end.
+    let kmDomain: ClosedRange<Double>
 
     init(series: ChartSeries) {
         // Thousands of samples; ~240 is plenty for a phone-wide chart.
@@ -157,7 +203,12 @@ struct PaceChart: View {
         for i in stride(from: 0, to: n, by: step) {
             pts.append(Point(km: series.km[i], pace: series.pace[safe: i] ?? nil, hr: series.hr[safe: i] ?? nil))
         }
+        if let last = series.km.last, pts.last?.km != last {
+            pts.append(Point(km: last, pace: series.pace[safe: n - 1] ?? nil, hr: series.hr[safe: n - 1] ?? nil))
+        }
         points = pts
+        let firstKm = pts.first?.km ?? 0, lastKm = pts.last?.km ?? 0
+        kmDomain = firstKm...max(lastKm, firstKm + 0.01)
         // Clip the pace axis to the 5th–95th percentile so stops don't flatten the line.
         let paces = pts.compactMap(\.pace).filter { $0 > 0 }.sorted()
         if paces.count > 4 {
@@ -186,6 +237,7 @@ struct PaceChart: View {
                     AxisValueLabel { if let s = v.as(Double.self) { Text(Fmt.pace(s)) } }
                 }
             }
+            .chartXScale(domain: kmDomain)
             .chartXAxisLabel("km")
             .frame(height: 160)
 
@@ -202,6 +254,7 @@ struct PaceChart: View {
                     }
                 }
                 .chartYScale(domain: hrDomain)
+                .chartXScale(domain: kmDomain)
                 .chartXAxisLabel("km")
                 .frame(height: 120)
             }
@@ -292,6 +345,11 @@ struct AnalysisCard: View {
                         .padding(.vertical, 5)
                         .glassEffect(.regular.tint(hit ? .green.opacity(0.4) : .orange.opacity(0.4)))
                 }
+            }
+            if let pattern = insights.pattern {
+                Label(Labels.pattern(pattern), systemImage: "waveform.path.ecg")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
             }
             bullets(insights.highlights, icon: "sparkles", color: .green)
             bullets(insights.issues, icon: "exclamationmark.triangle", color: .orange)

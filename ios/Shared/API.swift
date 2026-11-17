@@ -258,4 +258,28 @@ enum API {
     static func syncGarmin(token: String, days: Int = 7) async throws -> SyncResult {
         try decoder.decode(SyncResult.self, from: try await post("garmin/sync", ["days": String(days)], token: token))
     }
+
+    /// Re-runs the Claude analysis and saves it (it also renames the run). The
+    /// server streams zero-width heartbeats, then one JSON line with the result.
+    static func analyze(source: String, externalId: String, token: String) async throws {
+        var req = URLRequest(url: url("analyze", [:]), timeoutInterval: 180)
+        req.httpMethod = "POST"
+        req.setValue(token, forHTTPHeaderField: "x-write-token")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(["source": source, "externalId": externalId])
+        let (data, res) = try await URLSession.shared.data(for: req)
+        let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 else { throw APIError.status(code, "Análise") }
+        struct Result: Decodable { let ok: Bool; var error: String? }
+        let text = String(decoding: data, as: UTF8.self)
+            .replacingOccurrences(of: "\u{200B}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let r = try decoder.decode(Result.self, from: Data(text.utf8))
+        if !r.ok { throw AnalyzeError(message: r.error ?? "Análise falhou") }
+    }
+}
+
+struct AnalyzeError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
 }
