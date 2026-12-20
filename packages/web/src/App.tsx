@@ -53,6 +53,8 @@ const Heatmap = lazy(() => import("./components/Heatmap.tsx"));
 // Pulls in recharts only when the trend is opened — it must not land on the
 // always-loaded path just because a main tab shows a chart.
 const Trend = lazy(() => import("./components/Trend.tsx"));
+// Pulls in three.js only when an exercise's 3D animation is opened.
+const ExerciseViewer = lazy(() => import("./components/ExerciseViewer.tsx"));
 import {
   clearWriteToken,
   getWriteToken,
@@ -88,6 +90,8 @@ const UnlockContext = createContext(false);
 const useUnlocked = () => useContext(UnlockContext);
 
 function activeTabFor(pathname: string): Tab {
+  // An exercise is opened from a strength session in the plan.
+  if (pathname.startsWith("/exercicios/")) return "plan";
   const hit = TAB_ORDER.find(
     (t) =>
       pathname === TABS[t].path || pathname.startsWith(`${TABS[t].path}/`),
@@ -258,6 +262,21 @@ export function PlanDetailRoute() {
   const navigate = useNavigate();
   if (!date || !id) return <Navigate to="/plano" replace />;
   return <PlanDetail date={date} id={id} onBack={() => navigate(-1)} />;
+}
+
+export function ExerciseRoute() {
+  const { key } = useParams();
+  const navigate = useNavigate();
+  if (!key) return <Navigate to="/plano" replace />;
+  return (
+    <Suspense fallback={null}>
+      <ExerciseViewer
+        exerciseKey={key}
+        // Opened straight from the iPhone app there is no page to go back to.
+        onBack={() => (window.history.length > 1 ? navigate(-1) : navigate("/plano"))}
+      />
+    </Suspense>
+  );
 }
 
 function UnlockDialog({

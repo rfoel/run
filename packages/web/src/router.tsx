@@ -3,6 +3,7 @@ import type { LoaderFunctionArgs } from "react-router-dom";
 import App, {
   ActivitiesRoute,
   CalendarRoute,
+  ExerciseRoute,
   MapRoute,
   PlanDetailRoute,
   PlanRoute,
@@ -132,6 +133,7 @@ export const router = createBrowserRouter([
         element: <PlanDetailRoute />,
         loader: planDetailLoader,
       },
+      { path: "exercicios/:key", element: <ExerciseRoute /> },
       { path: "mapa", element: <MapRoute />, loader: mapLoader },
       // Reuses the activities list the Corridas tab already loads, so there is
       // nothing extra to prefetch beyond that shared query.

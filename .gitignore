@@ -9,3 +9,6 @@ sst-env.d.ts
 *.zip
 *.tsbuildinfo
 .DS_Store
+
+# Mixamo source model: its license forbids redistributing the raw file.
+tools/exercises/*.fbx

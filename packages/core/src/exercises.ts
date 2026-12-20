@@ -95,6 +95,19 @@ export function exercise(key: string | undefined): Exercise | undefined {
 }
 
 /** A YouTube search for the move, to see it done. */
+/**
+ * Exercises with a 3D animation in /exercises/ybot.glb (clip named by key),
+ * built by tools/exercises/build.py. Shown at /exercicios/:key.
+ */
+export const ANIMATED_EXERCISES: ReadonlySet<string> = new Set([
+  "squat",
+  "push_up",
+  "plank",
+  "glute_bridge",
+  "cat_cow",
+  "lunge",
+]);
+
 export function exerciseVideoUrl(key: string): string {
   const q = `${exerciseLabel(key)} exercício como fazer`;
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;

@@ -191,6 +191,14 @@ enum Exercises {
         key.flatMap { all[$0]?.how }
     }
 
+    /// Exercises with a 3D animation on the site (tools/exercises/build.py).
+    static let animated: Set<String> = ["squat", "push_up", "plank", "glute_bridge", "cat_cow", "lunge"]
+
+    /// The site's looping 3D animation of the move, when there is one.
+    static func viewerURL(_ key: String) -> URL? {
+        animated.contains(key) ? URL(string: "https://run.rfoel.dev/exercicios/\(key)") : nil
+    }
+
     /// A YouTube search for the move, to see it done.
     static func videoURL(_ key: String) -> URL? {
         var c = URLComponents(string: "https://www.youtube.com/results")!

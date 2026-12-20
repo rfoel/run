@@ -204,11 +204,20 @@ private struct StepRow: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 2)
-                    if let key = step.exercise, let url = Exercises.videoURL(key) {
-                        Link(destination: url) {
-                            Label("ver vídeo", systemImage: "play.rectangle")
-                                .font(.footnote.weight(.semibold))
+                    if let key = step.exercise {
+                        HStack(spacing: 16) {
+                            if let url = Exercises.viewerURL(key) {
+                                Link(destination: url) {
+                                    Label("ver em 3D", systemImage: "rotate.3d")
+                                }
+                            }
+                            if let url = Exercises.videoURL(key) {
+                                Link(destination: url) {
+                                    Label("ver vídeo", systemImage: "play.rectangle")
+                                }
+                            }
                         }
+                        .font(.footnote.weight(.semibold))
                         .padding(.top, 2)
                     }
                 }

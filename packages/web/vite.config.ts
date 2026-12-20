@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => {
             if (!id.includes("node_modules")) return;
             if (/recharts|d3-|victory-vendor/.test(id)) return "recharts";
             if (/leaflet/.test(id)) return "leaflet";
+            if (/\/three\//.test(id)) return "three";
             if (/@base-ui-components/.test(id)) return "base-ui";
             if (/@phosphor-icons/.test(id)) return "icons";
             if (/react-router|@tanstack|scheduler|react-dom|\/react\//.test(id))

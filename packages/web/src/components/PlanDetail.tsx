@@ -7,7 +7,12 @@ import {
   WatchIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
-import { exercise, exerciseLabel, exerciseVideoUrl } from "@run/core/exercises";
+import {
+  ANIMATED_EXERCISES,
+  exercise,
+  exerciseLabel,
+  exerciseVideoUrl,
+} from "@run/core/exercises";
 import { durationText, targetText, workoutDistance } from "@run/core/workoutText";
 import type { StepSpec } from "@run/core/workoutTypes";
 import { cn } from "cn";
@@ -350,6 +355,18 @@ function StepRow({ step }: { step: StepSpec }) {
               ver vídeo
               <ArrowSquareOutIcon className="size-3" />
             </a>
+            {ANIMATED_EXERCISES.has(step.exercise!) && (
+              <>
+                {" · "}
+                <Link
+                  to={`/exercicios/${step.exercise}`}
+                  viewTransition
+                  className="font-semibold text-foreground underline-offset-2 hover:underline"
+                >
+                  ver em 3D
+                </Link>
+              </>
+            )}
           </p>
         )}
       </div>
