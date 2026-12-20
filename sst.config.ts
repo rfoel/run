@@ -19,6 +19,7 @@ export default $config({
     return {
       Url: infra.router.url,
       ApiUrl: infra.api.url,
+      DeployRole: infra.deployRole?.arn,
     };
   },
 });

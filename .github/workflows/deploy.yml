@@ -1,0 +1,40 @@
+# On every push to main: deploys production. No AWS keys live in the repo; the
+# job assumes DeployRole (infra/deploy.ts) through GitHub's OIDC.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    name: Deploy production
+    # Off until the AWS_DEPLOY_ROLE variable is set: DeployRole comes from the first deploy made by hand
+    if: vars.AWS_DEPLOY_ROLE != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The "production" environment (main only) is the one subject DeployRole trusts
+    environment: production
+    # One deploy at a time; a newer push waits instead of canceling one halfway
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: sa-east-1
+
+      - run: pnpm sst deploy --stage production
