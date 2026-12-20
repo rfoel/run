@@ -66,10 +66,13 @@ final class Store {
     func loadPlan() async {
         do {
             blocks = try await API.blocks()
-            // The active block's whole span, else a window around today.
+            // The active block's whole span plus a window around today, so a
+            // plan just before a block starts (or after it ends) still shows.
             let cal = Fmt.calendar
-            let from = activeBlock?.startDate ?? ISODate.dayString(cal.date(byAdding: .day, value: -14, to: .now)!)
-            let to = activeBlock?.endDate ?? ISODate.dayString(cal.date(byAdding: .day, value: 28, to: .now)!)
+            let around = (ISODate.dayString(cal.date(byAdding: .day, value: -14, to: .now)!),
+                          ISODate.dayString(cal.date(byAdding: .day, value: 28, to: .now)!))
+            let from = min(activeBlock?.startDate ?? around.0, around.0)
+            let to = max(activeBlock?.endDate ?? around.1, around.1)
             plans = try await API.plans(from: from, to: to)
             planError = nil
             WidgetCenter.shared.reloadAllTimelines()
