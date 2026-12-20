@@ -192,7 +192,7 @@ enum Exercises {
     }
 
     /// Exercises with a 3D animation on the site (tools/exercises/build.py).
-    static let animated: Set<String> = ["squat", "push_up", "plank", "glute_bridge", "cat_cow", "lunge"]
+    static let animated = Set(all.keys)
 
     /// The site's looping 3D animation of the move, when there is one.
     static func viewerURL(_ key: String) -> URL? {

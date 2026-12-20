@@ -38,14 +38,26 @@ FPS = 30
 argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 ONLY = None
 RENDER = None
-THUMBS = "--thumbs" in argv
+RENDER_THUMBS = "--thumbs" in argv
+THUMB_DIR = None  # --thumb-dir: write thumbnails elsewhere (to compare moments)
+THUMB_AT_ALL = None  # --thumb-at 0.25: same moment for every exercise
 THUMB_PX = 320
 # Which moment of the loop shows the move best (default: halfway, the bottom
 # of a squat or the top of a bridge).
-THUMB_AT = {"cat_cow": 0.25, "lunge": 0.25, "plank": 0.0}
+THUMB_AT = {
+    "cat_cow": 0.25, "lunge": 0.25, "plank": 0.0,
+    "jump_squat": 0.25, "side_lunge": 0.25, "curtsy_lunge": 0.25,
+    "hip_flexor_stretch": 0.2, "hamstring_stretch": 0.25, "high_knees": 0.25,
+    "walking_lunge": 0.2, "calf_raise": 0.2, "jump_lunge": 0.1,
+    "calf_stretch": 0.2, "skater": 0.2,
+}
 for i, a in enumerate(argv):
     if a == "--only":
         ONLY = set(argv[i + 1].split(","))
+    if a == "--thumb-dir":
+        THUMB_DIR = argv[i + 1]
+    if a == "--thumb-at":
+        THUMB_AT_ALL = float(argv[i + 1])
     if a == "--render":
         RENDER = argv[i + 1]
 
@@ -198,6 +210,15 @@ PRE_BEND = {
 }
 
 
+# Bones posed by default when an exercise doesn't say otherwise: the rest
+# thumbs hang below the palm and would pierce the floor whenever a hand is flat.
+DEFAULT_FK = {"LeftHandThumb1": rot(X, -50), "RightHandThumb1": rot(X, -50)}
+
+# Toes bent flat on the floor when up on them (push-up, plank).
+TOES = {"LeftToeBase": rot(X, -70), "RightToeBase": rot(X, -70)}
+TOE_Z = 0.185  # ankle height up on the toes, foot near vertical
+
+
 def set_pole_angles():
     """Pick each limb's pole angle so the elbow/knee really points at its pole."""
     for pin, (t, p, ik, cr) in ctl.items():
@@ -239,6 +260,8 @@ def apply(pose: Pose):
             b.rotation_quaternion = local(n, pose.fk[n])
         elif n in PRE_BEND:
             b.rotation_quaternion = local(n, PRE_BEND[n])
+        elif n in DEFAULT_FK:
+            b.rotation_quaternion = local(n, DEFAULT_FK[n])
         else:
             b.rotation_quaternion = Quaternion()
     for pin, (t, p, ik, cr) in ctl.items():
@@ -311,7 +334,7 @@ def prone(incline_deg: float, toe: Vector):
 
 def push_up(t):
     k = smooth(t)
-    toe = Vector((0, 0.55, 0.12))
+    toe = Vector((0, 0.55, TOE_Z))
     top, bottom = 24, 4
     hips, body = prone(lerp(top, bottom, k), toe)
     # Hands planted under the shoulders of the top position.
@@ -325,7 +348,7 @@ def push_up(t):
         f: Pin(body_point(hips, body, REST_PIN[f]), turn=body, pole=body_point(hips, body, REST_PIN[f]) + Vector((0, -0.4, -1)))
         for f in ("LeftFoot", "RightFoot")
     }
-    return Pose(hips, body, {"Neck": rot(X, -12)}, {**hands, **feet})
+    return Pose(hips, body, {"Neck": rot(X, -12), **TOES}, {**hands, **feet})
 
 
 def incline_for(shoulder_z: float, toe: Vector) -> float:
@@ -342,7 +365,7 @@ def incline_for(shoulder_z: float, toe: Vector) -> float:
 def plank(t):
     # Forearm plank: a hold, with a slow breath so the loop isn't frozen.
     breath = 0.5 - 0.5 * math.cos(2 * math.pi * t)
-    toe = Vector((0, 0.6, 0.12))
+    toe = Vector((0, 0.6, TOE_Z))
     # Shoulders an upper arm above the elbows, which rest on the floor.
     hips, body = prone(incline_for(0.33 + 0.006 * breath, toe), toe)
     hands = {}
@@ -355,7 +378,7 @@ def plank(t):
         f: Pin(body_point(hips, body, REST_PIN[f]), turn=body, pole=body_point(hips, body, REST_PIN[f]) + Vector((0, -0.4, -1)))
         for f in ("LeftFoot", "RightFoot")
     }
-    return Pose(hips, body, {"Neck": rot(X, -10), "Spine1": rot(X, 1.5 * breath)}, {**hands, **feet})
+    return Pose(hips, body, {"Neck": rot(X, -10), "Spine1": rot(X, 1.5 * breath), **TOES}, {**hands, **feet})
 
 
 def glute_bridge(t):
@@ -369,15 +392,18 @@ def glute_bridge(t):
     for f, sx in (("LeftFoot", 1), ("RightFoot", -1)):
         pos = Vector((sx * (HIP_W / 2 + 0.03), -0.42, ANKLE_Z))
         feet[f] = Pin(pos, pole=pos + Vector((sx * 0.1, 0.2, 1.5)))
+    # Arms long by the sides, palms flat on the floor, fingers toward the feet;
+    # the shoulders are the pivot, so the hands don't move as the hips rise.
+    hands = {}
+    for h, sx in (("LeftHand", 1), ("RightHand", -1)):
+        pos = Vector((sx * 0.27, -0.10, 0.045))
+        hands[h] = Pin(pos, turn=rot(Z, -90 * sx), pole=pos + Vector((sx * 0.6, 0.2, 0.3)))
     fk = {
-        # Arms long by the sides, palms down on the floor.
-        "LeftArm": rot(Y, 82 + lift * 0.9),
-        "RightArm": rot(Y, -82 - lift * 0.9),
         # Chin tucks as the hips rise, so the head stays on the floor.
         "Neck": rot(X, lift * 0.75 - 4),
         "Head": rot(X, lift * 0.25),
     }
-    return Pose(hips, body, fk, feet)
+    return Pose(hips, body, fk, {**feet, **hands})
 
 
 def quadruped(spine_bend: float):
@@ -440,7 +466,7 @@ def lunge(t):
 
 
 # key -> (builder, loop seconds)
-EXERCISES = {
+EXERCISES: dict = {
     "squat": (squat, 2.4),
     "push_up": (push_up, 2.0),
     "plank": (plank, 4.0),
@@ -448,6 +474,28 @@ EXERCISES = {
     "cat_cow": (cat_cow, 5.0),
     "lunge": (lunge, 4.0),
 }
+
+# Props an exercise leans on (a bench, a step, a wall): key -> boxes, each
+# (centre, size) in world metres. Exported as meshes named "prop_<key>_<n>";
+# the viewer shows only the current exercise's.
+PROPS: dict = {}
+
+
+def box(centre, size):
+    return (Vector(centre), Vector(size))
+
+
+# The rest of the exercises live in moves/*.py, one file per group, run in this
+# namespace so they use the helpers above and add to EXERCISES / PROPS.
+for f in sorted(os.listdir(os.path.join(HERE, "moves"))):
+    if f.endswith(".py"):
+        path = os.path.join(HERE, "moves", f)
+        try:
+            exec(compile(open(path).read(), path, "exec"), globals())
+        except Exception as e:  # one broken group must not block the others
+            if not ONLY:
+                raise
+            print(f"skipped {f}: {e!r}")
 
 # --- bake ---------------------------------------------------------------------
 
@@ -498,6 +546,30 @@ for b in pb.values():
     b.location = (0, 0, 0)
     b.rotation_quaternion = Quaternion()
 
+# --- props --------------------------------------------------------------------
+
+prop_objs = {}
+prop_mat = bpy.data.materials.new("Prop_MAT")
+prop_mat.diffuse_color = (0.85, 0.85, 0.87, 1)
+for key, boxes in PROPS.items():
+    if key not in baked:
+        continue
+    for n, (centre, size) in enumerate(boxes):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=centre)
+        o = bpy.context.active_object
+        o.name = o.data.name = f"prop_{key}_{n}"
+        o.scale = size
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        o.data.materials.append(prop_mat)
+        prop_objs.setdefault(key, []).append(o)
+
+
+def show_props(key):
+    for k, objs in prop_objs.items():
+        for o in objs:
+            o.hide_render = k != key
+
+
 # --- previews -----------------------------------------------------------------
 
 if RENDER:
@@ -530,6 +602,7 @@ if RENDER:
         track = next(t for t in arm.animation_data.nla_tracks if t.name == key)
         for t in arm.animation_data.nla_tracks:
             t.mute = t.name != key
+        show_props(key)
         n = len(frames) - 1
         for vname, (loc, eul) in views.items():
             cam.location = loc
@@ -544,10 +617,126 @@ if RENDER:
 
 # --- export -------------------------------------------------------------------
 
+
+def strip_resting_channels(path: str):
+    """Drop animation channels that never leave the node's rest value.
+
+    Blender's exporter writes translation, rotation and scale for all 65 bones
+    in every clip; most never move (fingers, bone offsets, scale). A missing
+    channel leaves the bone at rest in three.js, so this is lossless and cuts
+    the file roughly in half. Then repack the binary buffer.
+    """
+    import array
+    import json
+    import struct
+
+    data = open(path, "rb").read()
+    jlen = struct.unpack_from("<I", data, 12)[0]
+    gl = json.loads(data[20 : 20 + jlen])
+    bin_start = 20 + jlen + 8
+    blob = data[bin_start : bin_start + struct.unpack_from("<I", data, 20 + jlen)[0]]
+    acc, views = gl["accessors"], gl["bufferViews"]
+    width = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}
+
+    def floats(i):
+        a = acc[i]
+        v = views[a["bufferView"]]
+        start = v.get("byteOffset", 0) + a.get("byteOffset", 0)
+        n = a["count"] * width[a["type"]]
+        return array.array("f", blob[start : start + 4 * n])
+
+    rest_of = {"translation": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}
+    for anim in gl["animations"]:
+        keep = []
+        for ch in anim["channels"]:
+            node = gl["nodes"][ch["target"]["node"]]
+            path_ = ch["target"]["path"]
+            rest_v = node.get(path_, rest_of[path_])
+            vals = floats(anim["samplers"][ch["sampler"]]["output"])
+            w = len(rest_v)
+            still = all(abs(vals[i] - rest_v[i % w]) < 1e-4 for i in range(len(vals)))
+            if path_ == "rotation" and not still:  # q and -q are the same turn
+                still = all(abs(vals[i] + rest_v[i % w]) < 1e-4 for i in range(len(vals)))
+            if not still:
+                keep.append(ch)
+        used = sorted({c["sampler"] for c in keep})
+        remap = {old: new for new, old in enumerate(used)}
+        anim["samplers"] = [anim["samplers"][i] for i in used]
+        for c in keep:
+            c["sampler"] = remap[c["sampler"]]
+        anim["channels"] = keep
+
+    # Accessors still referenced, then the buffer views they (and images) use.
+    refs = set()
+    for m in gl.get("meshes", []):
+        for pr in m["primitives"]:
+            refs.update(pr["attributes"].values())
+            if "indices" in pr:
+                refs.add(pr["indices"])
+            for t in pr.get("targets", []):
+                refs.update(t.values())
+    for sk in gl.get("skins", []):
+        if "inverseBindMatrices" in sk:
+            refs.add(sk["inverseBindMatrices"])
+    for anim in gl["animations"]:
+        for sm in anim["samplers"]:
+            refs.update((sm["input"], sm["output"]))
+    acc_ids = sorted(refs)
+    acc_map = {old: new for new, old in enumerate(acc_ids)}
+    view_ids = sorted({acc[i]["bufferView"] for i in acc_ids} | {im["bufferView"] for im in gl.get("images", []) if "bufferView" in im})
+    view_map = {old: new for new, old in enumerate(view_ids)}
+    out = bytearray()
+    new_views = []
+    for i in view_ids:
+        v = dict(views[i])
+        start = v.get("byteOffset", 0)
+        chunk = blob[start : start + v["byteLength"]]
+        while len(out) % 4:
+            out.append(0)
+        v["byteOffset"] = len(out)
+        out += chunk
+        new_views.append(v)
+    while len(out) % 4:
+        out.append(0)
+    new_acc = []
+    for i in acc_ids:
+        a = dict(acc[i])
+        a["bufferView"] = view_map[a["bufferView"]]
+        new_acc.append(a)
+    for m in gl.get("meshes", []):
+        for pr in m["primitives"]:
+            pr["attributes"] = {k: acc_map[v] for k, v in pr["attributes"].items()}
+            if "indices" in pr:
+                pr["indices"] = acc_map[pr["indices"]]
+            pr["targets"] = [{k: acc_map[v] for k, v in t.items()} for t in pr.get("targets", [])] or None
+            if pr["targets"] is None:
+                del pr["targets"]
+    for sk in gl.get("skins", []):
+        if "inverseBindMatrices" in sk:
+            sk["inverseBindMatrices"] = acc_map[sk["inverseBindMatrices"]]
+    for anim in gl["animations"]:
+        for sm in anim["samplers"]:
+            sm["input"], sm["output"] = acc_map[sm["input"]], acc_map[sm["output"]]
+    for im in gl.get("images", []):
+        if "bufferView" in im:
+            im["bufferView"] = view_map[im["bufferView"]]
+    gl["accessors"], gl["bufferViews"] = new_acc, new_views
+    gl["buffers"] = [{"byteLength": len(out)}]
+
+    js = json.dumps(gl, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    total = 12 + 8 + len(js) + 8 + len(out)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<III", 0x46546C67, 2, total))
+        f.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
+        f.write(struct.pack("<II", len(out), 0x004E4942) + bytes(out))
+
+
+
 if not ONLY:
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
-    for o in [arm, *meshes]:
+    for o in [arm, *meshes, *(o for objs in prop_objs.values() for o in objs)]:
         o.select_set(True)
     bpy.ops.export_scene.gltf(
         filepath=OUT,
@@ -555,17 +744,21 @@ if not ONLY:
         use_selection=True,
         export_animations=True,
         export_animation_mode="NLA_TRACKS",
-        export_force_sampling=True,
+        export_force_sampling=False,  # every frame is already keyed
+        # Drops keys a straight line through their neighbours already gives
+        # (holds, fingers that never move): most of the size of 57 clips.
+        export_optimize_animation_size=True,
         export_frame_step=1,
         export_morph=False,
         export_materials="EXPORT",
         export_yup=True,
     )
+    strip_resting_channels(OUT)
     print(f"exported {OUT} ({os.path.getsize(OUT) // 1024} KB)")
 
 # --- thumbnails ---------------------------------------------------------------
 
-if THUMBS:
+if RENDER_THUMBS:
     scene.render.engine = "BLENDER_WORKBENCH"
     sh = scene.display.shading
     sh.light = "STUDIO"
@@ -592,7 +785,7 @@ if THUMBS:
     right = basis @ Vector((1, 0, 0))
     up = basis @ Vector((0, 1, 0))
 
-    def corners(frame: int):
+    def corners(frame: int, key: str):
         scene.frame_set(frame)
         dg = bpy.context.evaluated_depsgraph_get()
         for m in meshes:
@@ -605,10 +798,11 @@ if THUMBS:
     for key, frames in baked.items():
         for t in arm.animation_data.nla_tracks:
             t.mute = t.name != key
+        show_props(key)
         n = len(frames) - 1
-        # Frame the pose itself, in the camera's plane.
-        at = round(THUMB_AT.get(key, 0.5) * n)
-        pts = list(corners(at))
+        # Frame the body itself, in the camera's plane (a wall would dwarf it).
+        at = round((THUMB_AT_ALL if THUMB_AT_ALL is not None else THUMB_AT.get(key, 0.5)) * n)
+        pts = list(corners(at, key))
         xs = [p.dot(right) for p in pts]
         ys = [p.dot(up) for p in pts]
         cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
@@ -616,7 +810,7 @@ if THUMBS:
         centre = right * cx + up * cy
         cam.location = centre + view * 6
         scene.frame_set(at)
-        out = os.path.join(os.path.dirname(OUT), f"{key}.png")
+        out = os.path.join(THUMB_DIR or os.path.dirname(OUT), f"{key}.png")
         scene.render.image_settings.file_format = "PNG"
         scene.render.image_settings.color_mode = "RGB"
         scene.render.image_settings.compression = 100

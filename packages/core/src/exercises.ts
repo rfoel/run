@@ -97,16 +97,10 @@ export function exercise(key: string | undefined): Exercise | undefined {
 /**
  * Exercises with a 3D animation in /exercises/ybot.glb (clip named by key),
  * with a still at /exercises/<key>.png, built by tools/exercises/build.py.
- * Shown at /exercicios/:key.
+ * Shown at /exercicios/:key. Every exercise has one; a new exercise needs its
+ * move in tools/exercises before it shows up here.
  */
-export const ANIMATED_EXERCISES: ReadonlySet<string> = new Set([
-  "squat",
-  "push_up",
-  "plank",
-  "glute_bridge",
-  "cat_cow",
-  "lunge",
-]);
+export const ANIMATED_EXERCISES: ReadonlySet<string> = new Set(EXERCISE_KEYS);
 
 /** pt-BR name of an exercise key, or the key itself when unknown. */
 export function exerciseLabel(key: string | undefined): string | undefined {

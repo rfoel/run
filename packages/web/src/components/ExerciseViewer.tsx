@@ -115,7 +115,17 @@ export default function ExerciseViewer({
         const model = cloneSkinned(gltf.scene);
         const body = new THREE.MeshStandardMaterial({ color: 0xa3a3a8, roughness: 0.55 });
         const joints = new THREE.MeshStandardMaterial({ color: 0x6b6b72, roughness: 0.5 });
+        const prop = new THREE.MeshStandardMaterial({ color: 0xdcdce0, roughness: 0.8 });
         model.traverse((o) => {
+          // Benches, steps and walls: only the ones this exercise uses.
+          if (o.name.startsWith("prop_")) {
+            o.visible = o.name.startsWith(`prop_${exerciseKey}_`);
+            if ((o as THREE.Mesh).isMesh) {
+              (o as THREE.Mesh).material = prop;
+              o.castShadow = o.receiveShadow = true;
+            }
+            return;
+          }
           if ((o as THREE.Mesh).isMesh) {
             const m = o as THREE.Mesh;
             m.material = m.name.includes("Joints") ? joints : body;
@@ -140,7 +150,10 @@ export default function ExerciseViewer({
       for (let i = 0; i < 8; i++) {
         m.setTime((clip.duration * i) / 8);
         model.updateMatrixWorld(true);
-        box.union(new THREE.Box3().setFromObject(model, true));
+        // Only what's shown: the other exercises' props are hidden.
+        model.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh && o.visible) box.expandByObject(o, true);
+        });
       }
       m.setTime(0);
       const sphere = box.getBoundingSphere(new THREE.Sphere());
