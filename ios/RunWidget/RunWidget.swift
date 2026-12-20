@@ -8,21 +8,23 @@ struct RunWidgetBundle: WidgetBundle {
     }
 }
 
-/// The day before a planned run, that run; otherwise the last run done.
+/// The day's planned session until 6 pm, then the next day's; otherwise the
+/// last run done.
 struct NextRunWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "NextRun", provider: Provider()) { entry in
             NextRunWidgetView(entry: entry)
         }
         .configurationDisplayName("Próximo treino")
-        .description("O treino de amanhã na véspera; nos outros dias, a última corrida.")
+        .description("O treino de hoje até as 18h, depois o de amanhã; sem treino, a última corrida.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }
 
 struct Entry: TimelineEntry {
     enum Content {
-        case tomorrow(PlannedRun)
+        /// The plan shown, and whether it's today's (else tomorrow's).
+        case planned(PlannedRun, today: Bool)
         case last(Activity, map: RouteSnapshot?)
         case empty
     }
@@ -33,7 +35,7 @@ struct Entry: TimelineEntry {
 
 struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry {
-        Entry(date: .now, content: .tomorrow(.sample))
+        Entry(date: .now, content: .planned(.sample, today: true))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
@@ -47,22 +49,38 @@ struct Provider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         Task {
             let result = await fetch(context)
-            // "Tomorrow" moves at midnight; in between, refresh every hour so a
-            // new plan or a freshly synced run shows up. Retry sooner on failure.
-            let cal = Calendar.current
-            let midnight = cal.startOfDay(for: cal.date(byAdding: .day, value: 1, to: .now)!)
+            // The shown day flips at 6 pm and at midnight; in between, refresh
+            // every hour so a new plan or a freshly synced run shows up. Retry
+            // sooner on failure.
             let soon = Date.now.addingTimeInterval(result.failed ? 15 * 60 : 60 * 60)
-            completion(Timeline(entries: [result.entry], policy: .after(min(midnight, soon))))
+            completion(Timeline(entries: [result.entry], policy: .after(min(Self.nextFlip(after: .now), soon))))
         }
     }
 
+    /// From this hour on, the widget shows the next day's session.
+    static let eveningHour = 18
+
+    /// The next 6 pm or midnight after `date`, whichever comes first.
+    static func nextFlip(after date: Date) -> Date {
+        let cal = Calendar.current
+        let evening = cal.date(bySettingHour: eveningHour, minute: 0, second: 0, of: date)!
+        if evening > date { return evening }
+        return cal.startOfDay(for: cal.date(byAdding: .day, value: 1, to: date)!)
+    }
+
     private func fetch(_ context: Context) async -> (entry: Entry, failed: Bool) {
-        let tomorrow = ISODate.dayString(Calendar.current.date(byAdding: .day, value: 1, to: .now)!)
-        async let plans = API.plans(from: tomorrow, to: tomorrow)
+        let cal = Calendar.current
+        let isToday = cal.component(.hour, from: .now) < Self.eveningHour
+        let day = ISODate.dayString(isToday ? .now : cal.date(byAdding: .day, value: 1, to: .now)!)
+        async let plans = API.plans(from: day, to: day)
         async let recent = API.activities(limit: 1)
 
-        if let run = (try? await plans)?.first(where: { $0.status != "skipped" }) {
-            return (Entry(date: .now, content: .tomorrow(run)), false)
+        // Today's session once done gives way to the run itself (below).
+        let open = (try? await plans)?.filter {
+            $0.status != "skipped" && !(isToday && ($0.status == "done" || $0.status == "partial"))
+        }
+        if let run = open?.first {
+            return (Entry(date: .now, content: .planned(run, today: isToday)), false)
         }
         if let last = (try? await recent)?.first {
             return (Entry(date: .now, content: .last(last, map: await map(for: last, context))), false)
@@ -103,7 +121,7 @@ struct NextRunWidgetView: View {
 
     private var url: URL? {
         switch entry.content {
-        case .tomorrow(let run): URL(string: "run://plan/\(run.id)")
+        case .planned(let run, _): URL(string: "run://plan/\(run.id)")
         case .last(let a, _): URL(string: "run://activity/\(a.source)/\(a.externalId)")
         case .empty: URL(string: "run://")
         }
@@ -128,7 +146,7 @@ struct NextRunWidgetView: View {
         HStack(alignment: .top, spacing: 14) {
             small
             switch entry.content {
-            case .tomorrow(let run):
+            case .planned(let run, _):
                 VStack(alignment: .leading, spacing: 4) {
                     if let lines = run.workout?.lines, !lines.isEmpty {
                         ForEach(lines.prefix(4), id: \.self) { line in
@@ -160,7 +178,7 @@ struct NextRunWidgetView: View {
 
     @ViewBuilder private var bigNumber: some View {
         switch entry.content {
-        case .tomorrow(let run):
+        case .planned(let run, _):
             VStack(alignment: .leading, spacing: 0) {
                 if let d = run.plannedDistance {
                     number(Fmt.km(d, digits: 1), unit: "km")
@@ -192,7 +210,7 @@ struct NextRunWidgetView: View {
 
     private var title: String {
         switch entry.content {
-        case .tomorrow(let run): run.shortTitle ?? Labels.runType(run.type)
+        case .planned(let run, _): run.shortTitle ?? Labels.runType(run.type)
         case .last(let a, _): a.name
         case .empty: "Run"
         }
@@ -211,7 +229,7 @@ struct NextRunWidgetView: View {
 
     private var inline: some View {
         switch entry.content {
-        case .tomorrow(let run): Label("Amanhã: \(title)", systemImage: "figure.run")
+        case .planned(_, let today): Label("\(today ? "Hoje" : "Amanhã"): \(title)", systemImage: "figure.run")
         case .last(let a, _): Label("\(Fmt.km(a.distance)) km · \(Fmt.pace(a.paceSecPerKm))/km", systemImage: "figure.run")
         case .empty: Label("Run", systemImage: "figure.run")
         }
@@ -219,7 +237,7 @@ struct NextRunWidgetView: View {
 
     private var detail: String {
         switch entry.content {
-        case .tomorrow(let run):
+        case .planned(let run, _):
             [run.plannedDistance.map { "\(Fmt.km($0, digits: 1)) km" }, Labels.runType(run.type)]
                 .compactMap { $0 }.joined(separator: " · ")
         case .last(let a, _):
@@ -236,7 +254,7 @@ private struct Eyebrow: View {
     var body: some View {
         Group {
             switch content {
-            case .tomorrow: Label("AMANHÃ", systemImage: "calendar")
+            case .planned(_, let today): Label(today ? "HOJE" : "AMANHÃ", systemImage: "calendar")
             case .last(let a, _): Label(lastLabel(a.date), systemImage: "checkmark.circle.fill")
             case .empty: Label("RUN", systemImage: "figure.run")
             }
@@ -289,5 +307,5 @@ extension PlannedRun {
 #Preview(as: .systemMedium) {
     NextRunWidget()
 } timeline: {
-    Entry(date: .now, content: .tomorrow(.sample))
+    Entry(date: .now, content: .planned(.sample, today: true))
 }
