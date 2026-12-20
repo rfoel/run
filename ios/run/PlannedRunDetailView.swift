@@ -24,7 +24,7 @@ struct PlannedRunDetailView: View {
                     .glassCard()
                 }
                 if let id = run.garminWorkoutId, activity == nil,
-                   let url = URL(string: "https://connect.garmin.com/app/workout/\(id)?workoutType=running") {
+                   let url = URL(string: "https://connect.garmin.com/app/workout/\(id)?workoutType=\(run.type == "strength" ? "strength_training" : "running")") {
                     Link(destination: url) {
                         Label("Abrir no Garmin Connect", systemImage: "applewatch")
                             .frame(maxWidth: .infinity)
@@ -195,6 +195,7 @@ private struct StepRow: View {
             Capsule().fill(color).frame(width: 4, height: 32)
             VStack(alignment: .leading, spacing: 0) {
                 Text(label).font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1)
                 Text(StructuredWorkout.durationText(step.duration))
                     .font(.subheadline.weight(.semibold).monospacedDigit())
             }
@@ -210,7 +211,8 @@ private struct StepRow: View {
         case "warmup": "Aquecimento"
         case "cooldown": "Desaquecimento"
         case "recovery": "Trote"
-        case "rest": "Parado"
+        case "rest": "Descanso"
+        case "exercise": Exercises.label(step.exercise) ?? step.notes ?? "Exercício"
         default: "Corrida"
         }
     }

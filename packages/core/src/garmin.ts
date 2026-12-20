@@ -9,9 +9,10 @@ import type {
   WorkoutElement,
 } from "./workoutTypes.ts";
 import { ddb, tableName } from "./db.ts";
+import { exercise } from "./exercises.ts";
 import { userPk, USER_ID } from "./user.ts";
 import type { PlannedRun } from "./plan.ts";
-import { planTitle } from "./plan.ts";
+import { isStrengthActivity, planTitle } from "./plan.ts";
 
 /**
  * Garmin Connect client — login, token persistence and workout creation.
@@ -644,6 +645,12 @@ const RUNNING_SPORT = {
   displayOrder: 1,
 };
 
+const STRENGTH_SPORT = {
+  sportTypeId: 5,
+  sportTypeKey: "strength_training",
+  displayOrder: 5,
+};
+
 // Step types as Garmin keys/ids.
 const STEP_TYPE = {
   warmup: { stepTypeId: 1, stepTypeKey: "warmup", displayOrder: 1 },
@@ -651,6 +658,8 @@ const STEP_TYPE = {
   run: { stepTypeId: 3, stepTypeKey: "interval", displayOrder: 3 },
   recovery: { stepTypeId: 4, stepTypeKey: "recovery", displayOrder: 4 },
   rest: { stepTypeId: 5, stepTypeKey: "rest", displayOrder: 5 },
+  // A strength set is an "interval" step carrying the exercise.
+  exercise: { stepTypeId: 3, stepTypeKey: "interval", displayOrder: 3 },
 } as const satisfies Record<StepKind, Json>;
 
 
@@ -678,6 +687,17 @@ function endCondition(d: Duration): Json {
         },
         endConditionValue: d.meters,
         preferredEndConditionUnit: { unitKey: "kilometer" },
+      };
+    case "reps":
+      return {
+        endCondition: {
+          conditionTypeId: 10,
+          conditionTypeKey: "reps",
+          displayOrder: 10,
+          displayable: true,
+        },
+        endConditionValue: d.reps,
+        preferredEndConditionUnit: null,
       };
     case "lap":
       return {
@@ -866,8 +886,11 @@ export function buildStructuredWorkout(
   let stepId = 0;
   let groupId = 0;
 
+  const sport = w.sport === "strength" ? STRENGTH_SPORT : RUNNING_SPORT;
+
   const executable = (s: StepSpec, childStepId: number | null): Json => {
     stepId++;
+    const ex = exercise(s.exercise);
     return {
       type: "ExecutableStepDTO",
       stepId,
@@ -877,6 +900,8 @@ export function buildStructuredWorkout(
       description: s.notes ?? null,
       ...endCondition(s.duration),
       ...specTarget(s, margin),
+      // The watch names the move and counts its reps from these.
+      ...(ex ? { category: ex.category, exerciseName: ex.name } : {}),
     };
   };
 
@@ -919,7 +944,7 @@ export function buildStructuredWorkout(
   }
 
   return {
-    sportType: RUNNING_SPORT,
+    sportType: sport,
     subSportType: null,
     workoutName: w.name,
     description: w.description ?? null,
@@ -932,7 +957,7 @@ export function buildStructuredWorkout(
     workoutSegments: [
       {
         segmentOrder: 1,
-        sportType: RUNNING_SPORT,
+        sportType: sport,
         workoutSteps: steps,
       },
     ],
@@ -1272,6 +1297,14 @@ const GARMIN_RUN_TYPE_KEYS = new Set([
   "virtual_run",
   "obstacle_run",
 ]);
+
+/**
+ * True when a Garmin activity type can fulfil a planned strength session.
+ * These aren't imported as runs; sync only links them to the day's plan.
+ */
+export function isGarminStrength(typeKey: string): boolean {
+  return isStrengthActivity({ sportType: typeKey });
+}
 
 /** True when a Garmin activity type is a run we want to import. */
 export function isGarminRun(typeKey: string): boolean {

@@ -128,6 +128,9 @@ export type WeekSummary = {
   doneRuns: number;
   partialRuns: number;
   skippedRuns: number;
+  /** Strength sessions planned that week, and how many were done. */
+  strengthPlanned?: number;
+  strengthDone?: number;
   /** The block week this falls in, if any. */
   block?: { name: string; number: number; of: number } & Pick<
     BlockWeek,
@@ -159,7 +162,9 @@ export function weeklySummaries(input: {
       return d >= weekStart && d <= weekEnd;
     };
     const runs = input.runs.filter((r) => inWeek(r.startDate));
-    const plans = input.plans.filter((p) => inWeek(p.date));
+    const weekPlans = input.plans.filter((p) => inWeek(p.date));
+    const plans = weekPlans.filter((p) => p.type !== "strength");
+    const strength = weekPlans.filter((p) => p.type === "strength");
 
     let load = 0;
     let loadRuns = 0;
@@ -201,6 +206,11 @@ export function weeklySummaries(input: {
       doneRuns: plans.filter((p) => p.status === "done").length,
       partialRuns: plans.filter((p) => p.status === "partial").length,
       skippedRuns: plans.filter((p) => p.status === "skipped").length,
+      strengthPlanned: strength.length || undefined,
+      strengthDone:
+        strength.length > 0
+          ? strength.filter((p) => p.status === "done" || p.status === "partial").length
+          : undefined,
       block:
         block && bw
           ? {

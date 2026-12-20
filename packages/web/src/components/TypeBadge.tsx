@@ -7,6 +7,7 @@ export const PLAN_TYPE_LABELS: Record<PlannedRun["type"], string> = {
   interval: "Tiro",
   race: "Prova",
   recovery: "Regen",
+  strength: "Força",
 };
 
 // Saturated enough to read on both the light and dark backgrounds, with white
@@ -18,7 +19,14 @@ export const PLAN_TYPE_COLORS: Record<PlannedRun["type"], string> = {
   interval: "#e5262b",
   race: "#7b3fe4",
   recovery: "#707072",
+  strength: "#c2185b",
 };
+
+/** Garmin Connect's workout page for a plan pushed to the watch. */
+export const garminWorkoutUrl = (p: Pick<PlannedRun, "type" | "garminWorkoutId">) =>
+  `https://connect.garmin.com/app/workout/${p.garminWorkoutId}?workoutType=${
+    p.type === "strength" ? "strength_training" : "running"
+  }`;
 
 export function TypeBadge({
   type,

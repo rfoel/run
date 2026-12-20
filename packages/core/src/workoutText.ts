@@ -1,3 +1,4 @@
+import { exerciseLabel } from "./exercises.ts";
 import type {
   Duration,
   StepSpec,
@@ -24,6 +25,8 @@ export function durationText(d: Duration): string {
         : d.seconds > 60
           ? `${Math.floor(d.seconds / 60)}min${String(d.seconds % 60).padStart(2, "0")}`
           : `${d.seconds} s`;
+    case "reps":
+      return `${d.reps} reps`;
     case "lap":
       return "até apertar lap";
   }
@@ -45,6 +48,7 @@ const KIND_LABEL: Record<StepSpec["kind"], string> = {
   recovery: "",
   cooldown: "Desaq.",
   rest: "parado",
+  exercise: "",
 };
 
 function stepText(s: StepSpec): string {
@@ -60,6 +64,8 @@ function stepText(s: StepSpec): string {
       return `${base} parado`;
     case "run":
       return base;
+    case "exercise":
+      return `${base} ${exerciseLabel(s.exercise) ?? s.notes ?? "exercício"}`;
   }
 }
 
@@ -74,7 +80,10 @@ function elementText(el: WorkoutElement): string | undefined {
   return undefined;
 }
 
-/** One line, e.g. "Aquec. 2 km · 6× (1000 m @ 4:30–4:45/km + 90 s trote) · Desaq. 1 km". */
+/**
+ * One line, e.g. "Aquec. 2 km · 6× (1000 m @ 4:30–4:45/km + 90 s trote) · Desaq. 1 km",
+ * or "3× (15 reps Flexão + 40 s Prancha + 60 s parado)".
+ */
 export function describeWorkout(w: StructuredWorkout): string {
   return w.elements
     .map(elementText)
@@ -104,4 +113,41 @@ export function workoutDistance(w: StructuredWorkout): number | undefined {
     }
   }
   return total > 0 ? total : undefined;
+}
+
+/** Rough seconds per rep, to estimate how long a strength set takes. */
+const SECONDS_PER_REP = 3;
+
+/**
+ * Estimated duration in seconds when no step is distance- or lap-based (reps
+ * count {@link SECONDS_PER_REP} each), else undefined. Strength workouts use it
+ * as their planned volume.
+ */
+export function workoutSeconds(w: StructuredWorkout): number | undefined {
+  let total = 0;
+  for (const el of w.elements) {
+    const isRepeat = !!(el.repeat && el.steps?.length);
+    const steps = isRepeat
+      ? el.steps!
+      : el.kind && el.duration
+        ? [el as StepSpec]
+        : [];
+    const times = isRepeat ? el.repeat! : 1;
+    for (const s of steps) {
+      const d = s.duration;
+      const sec =
+        d.kind === "time"
+          ? d.seconds
+          : d.kind === "reps"
+            ? d.reps * SECONDS_PER_REP
+            : undefined;
+      if (sec == null) return undefined;
+      const reps =
+        isRepeat && (s.kind === "recovery" || s.kind === "rest") && s === steps[steps.length - 1]
+          ? times - 1
+          : times;
+      total += sec * reps;
+    }
+  }
+  return total > 0 ? Math.round(total) : undefined;
 }

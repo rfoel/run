@@ -110,6 +110,7 @@ enum Labels {
         case "interval": "Intervalado"
         case "race": "Prova"
         case "recovery", "regen": "Regenerativo"
+        case "strength": "Força"
         case "fartlek": "Fartlek"
         default: t.capitalized
         }

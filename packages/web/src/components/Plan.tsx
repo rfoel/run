@@ -38,7 +38,7 @@ import {
 } from "../lib/blocks.ts";
 import { useBlocks, useDeletePlan, useGarminPush, usePlans } from "../lib/queries.ts";
 import { ListSkeleton, Skeleton } from "./Skeleton.tsx";
-import { TypeBadge } from "./TypeBadge.tsx";
+import { garminWorkoutUrl, TypeBadge } from "./TypeBadge.tsx";
 import {
   ComplianceMeta,
   isRun,
@@ -530,7 +530,7 @@ function PlanRow({
           <ComplianceMeta plan={plan} />
           {plan.garminWorkoutId && !ran && (
             <a
-              href={`https://connect.garmin.com/app/workout/${plan.garminWorkoutId}?workoutType=running`}
+              href={garminWorkoutUrl(plan)}
               target="_blank"
               rel="noopener noreferrer"
               className="relative z-10 flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

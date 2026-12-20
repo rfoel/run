@@ -53,7 +53,12 @@ import {
   getManyAnalyses,
   getManyExtras,
 } from "@run/core/workout";
-import { describeWorkout, workoutDistance } from "@run/core/workoutText";
+import { EXERCISE_KEYS, EXERCISES } from "@run/core/exercises";
+import {
+  describeWorkout,
+  workoutDistance,
+  workoutSeconds,
+} from "@run/core/workoutText";
 import { pushPlansToGarmin, removePlansFromGarmin } from "../garmin/push.ts";
 
 // --- formatting --------------------------------------------------------------
@@ -149,12 +154,19 @@ function blockView(b: TrainingBlock, on: string) {
 const durationInput = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("distance"), meters: z.number().positive() }),
   z.object({ kind: z.literal("time"), seconds: z.number().positive() }),
+  z.object({ kind: z.literal("reps"), reps: z.number().int().positive() }),
   z.object({ kind: z.literal("lap") }),
 ]);
 
 const stepInput = z.object({
-  kind: z.enum(["warmup", "run", "recovery", "cooldown", "rest"]),
+  kind: z
+    .enum(["warmup", "run", "recovery", "cooldown", "rest", "exercise"])
+    .describe("Runs: warmup/run/recovery/cooldown. Strength: warmup/exercise/rest/cooldown."),
   duration: durationInput,
+  exercise: z
+    .enum(EXERCISE_KEYS)
+    .optional()
+    .describe("On exercise steps: the move. Its reps or hold time go in duration."),
   pace_fast_sec_per_km: z
     .number()
     .optional()
@@ -208,12 +220,14 @@ function toStep(s: z.infer<typeof stepInput>): StepSpec {
     hrZone: s.hr_zone,
     hrLowBpm: s.hr_low_bpm,
     hrHighBpm: s.hr_high_bpm,
+    exercise: s.exercise,
     notes: s.notes,
   };
 }
 
 function toWorkout(
   w: z.infer<typeof workoutInput>,
+  type: PlannedRun["type"],
   name: string,
   description?: string,
 ): StructuredWorkout {
@@ -222,7 +236,16 @@ function toWorkout(
       ? { repeat: el.repeat, steps: el.steps.map(toStep) }
       : toStep(el),
   );
-  return { name, description, elements };
+  const sport = type === "strength" ? "strength" : undefined;
+  return { name, description, sport, elements };
+}
+
+/** Planned volume: metres for runs, estimated seconds for strength. */
+function workoutVolume(type: PlannedRun["type"], workout?: StructuredWorkout) {
+  if (!workout) return {};
+  return type === "strength"
+    ? { durationSec: workoutSeconds(workout) }
+    : { distance: workoutDistance(workout) };
 }
 
 // --- context -----------------------------------------------------------------
@@ -643,7 +666,15 @@ async function movePlannedRun(currentDate: string, id: string, newDate: string) 
 
 // --- tool definitions --------------------------------------------------------
 
-const runType = z.enum(["easy", "long", "tempo", "interval", "race", "recovery"]);
+const runType = z.enum([
+  "easy",
+  "long",
+  "tempo",
+  "interval",
+  "race",
+  "recovery",
+  "strength",
+]);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
 const phase = z.enum(["base", "build", "peak", "taper", "race", "recovery"]);
 const blockWeekInput = z.object({
@@ -668,6 +699,7 @@ const inputs = {
       .describe("How many Monday–Sunday weeks of history to summarize (default 8)"),
   }),
   get_training_zones: z.object({}),
+  list_exercises: z.object({}),
   get_activity: z.object({
     id: z
       .string()
@@ -771,6 +803,8 @@ const descriptions: Record<keyof typeof inputs, string> = {
     "Start here before any planning. Today's date and the Monday a new plan starts on; the active training block and its current week; Garmin's own view (training status, acute/chronic load and ratio, load balance by type, today's readiness and recovery time, sleep, HRV, resting HR, VO2max); Monday–Sunday weekly summaries (km, longest run, Garmin load, minutes in Z4–5, RPE, planned vs done); the last 3 weeks of runs with load, training effect, RPE and analysis verdict; insights from recent run analyses; and the upcoming planned runs.",
   get_training_zones:
     "Pace and heart-rate targets derived from the athlete's own data: Daniels training paces (easy/marathon/threshold/interval/repetition) from Garmin's race predictions (or recent best efforts), the HR zones configured on the watch with LTHR and max HR, the aerobic trend (pace at a fixed HR), and recent vs all-time records. Use these numbers for every target instead of guessing.",
+  list_exercises:
+    "The no-equipment strength exercises a strength workout can use, by group (superiores, inferiores, core, corpo todo, mobilidade), with their pt-BR names. Pass the key as `exercise` on exercise steps.",
   get_activity:
     "One run in full: summary, per-km splits, watch laps, HR zones, RPE, training effect, weather, its analysis and linked plan, web_url (its page with the interactive map), and the GPS route as [lat, lng] points (null for treadmill runs). Find it by id (as listed by get_training_context and get_plan_compliance) or by date.",
   get_plan_compliance:
@@ -778,7 +812,7 @@ const descriptions: Record<keyof typeof inputs, string> = {
   list_planned_runs:
     "List planned runs in a date range, with their workout steps, status, actual run and compliance.",
   create_planned_run:
-    "Add a planned run. Give the exact session in `workout` (watch steps with pace or HR-zone targets) — it is pushed to the watch as is. Put intent and cues in `notes`, and link it to the active block with `block_id`.",
+    "Add a planned run, or a no-equipment strength session (type strength). Give the exact session in `workout` — watch steps with pace or HR-zone targets for runs; exercise sets by reps or time with rests for strength — it is pushed to the watch as is. Put intent and cues in `notes`, and link it to the active block with `block_id`.",
   update_planned_run:
     "Update a planned run. Sending `workout` replaces its steps. Call push_to_garmin afterwards if it was already on the watch.",
   delete_planned_run: "Delete a planned run (and its workout on the watch).",
@@ -803,6 +837,7 @@ const descriptions: Record<keyof typeof inputs, string> = {
 const annotations: Record<keyof typeof inputs, ToolAnnotations> = {
   get_training_context: { readOnlyHint: true },
   get_training_zones: { readOnlyHint: true },
+  list_exercises: { readOnlyHint: true },
   get_activity: { readOnlyHint: true },
   get_plan_compliance: { readOnlyHint: true },
   list_planned_runs: { readOnlyHint: true },
@@ -854,6 +889,13 @@ async function runTool(
     }
     case "get_training_zones":
       return await getTrainingZones();
+    case "list_exercises": {
+      const groups: Record<string, Array<{ key: string; name: string }>> = {};
+      for (const [key, ex] of Object.entries(EXERCISES)) {
+        (groups[ex.group] ??= []).push({ key, name: ex.label });
+      }
+      return groups;
+    }
     case "get_activity": {
       const i = inputs.get_activity.parse(input);
       if (i.id) {
@@ -888,13 +930,15 @@ async function runTool(
         distance: i.distance_meters,
         durationSec: i.duration_seconds,
       } as PlannedRun);
-      const workout = i.workout ? toWorkout(i.workout, title, i.notes) : undefined;
+      const workout = i.workout
+        ? toWorkout(i.workout, i.type, title, i.notes)
+        : undefined;
+      const volume = workoutVolume(i.type, workout);
       const plan = await createPlan({
         date: i.date,
         type: i.type,
-        distance:
-          i.distance_meters ?? (workout ? workoutDistance(workout) : undefined),
-        durationSec: i.duration_seconds,
+        distance: i.distance_meters ?? volume.distance,
+        durationSec: i.duration_seconds ?? volume.durationSec,
         paceTargetSec: i.pace_target_sec_per_km,
         notes: i.notes,
         shortTitle: i.short_title,
@@ -908,18 +952,20 @@ async function runTool(
       const current = await findPlan(i.date, i.id);
       if (i.block_id && !(await findBlock(i.block_id)))
         throw new Error(`block not found: ${i.block_id}`);
+      const type = i.type ?? current.type;
       const workout = i.workout
         ? toWorkout(
             i.workout,
+            type,
             planTitle({ ...current, shortTitle: i.short_title ?? current.shortTitle }),
             i.notes ?? current.notes,
           )
         : undefined;
+      const volume = workoutVolume(type, workout);
       await updatePlan(i.date, i.id, {
         type: i.type,
-        distance:
-          i.distance_meters ?? (workout ? workoutDistance(workout) : undefined),
-        durationSec: i.duration_seconds,
+        distance: i.distance_meters ?? volume.distance,
+        durationSec: i.duration_seconds ?? volume.durationSec,
         paceTargetSec: i.pace_target_sec_per_km,
         shortTitle: i.short_title,
         notes: i.notes,

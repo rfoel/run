@@ -3,9 +3,10 @@ import Foundation
 // Mirrors @run/core/workoutTypes and the text views in @run/core/workoutText.
 
 struct WorkoutDuration: Codable, Hashable {
-    let kind: String // "time" | "distance" | "lap"
+    let kind: String // "time" | "distance" | "reps" | "lap"
     var seconds: Double?
     var meters: Double?
+    var reps: Int?
 }
 
 struct WorkoutStep: Codable, Hashable {
@@ -17,6 +18,8 @@ struct WorkoutStep: Codable, Hashable {
     var hrZone: Int?
     var hrLowBpm: Int?
     var hrHighBpm: Int?
+    var exercise: String?
+    var notes: String?
 }
 
 struct WorkoutElement: Codable, Hashable {
@@ -28,18 +31,22 @@ struct WorkoutElement: Codable, Hashable {
     var hrZone: Int?
     var hrLowBpm: Int?
     var hrHighBpm: Int?
+    var exercise: String?
+    var notes: String?
     var `repeat`: Int?
     var steps: [WorkoutStep]?
 
     var asStep: WorkoutStep {
         WorkoutStep(kind: kind, duration: duration, paceTargetSec: paceTargetSec, paceFastSec: paceFastSec,
-                    paceSlowSec: paceSlowSec, hrZone: hrZone, hrLowBpm: hrLowBpm, hrHighBpm: hrHighBpm)
+                    paceSlowSec: paceSlowSec, hrZone: hrZone, hrLowBpm: hrLowBpm, hrHighBpm: hrHighBpm,
+                    exercise: exercise, notes: notes)
     }
 }
 
 struct StructuredWorkout: Codable, Hashable {
     var name: String?
     var description: String?
+    var sport: String?
     let elements: [WorkoutElement]
 
     /// One line per element, e.g. ["Aquec. 2 km", "6× (1000 m @ 4:30–4:45/km + 90 s trote)", "Desaq. 1 km"].
@@ -82,6 +89,8 @@ struct StructuredWorkout: Codable, Hashable {
             let s = Int(d.seconds ?? 0)
             if s >= 60 && s % 60 == 0 { return "\(s / 60) min" }
             return s > 60 ? "\(s / 60)min\(String(format: "%02d", s % 60))" : "\(s) s"
+        case "reps":
+            return "\(d.reps ?? 0) reps"
         default:
             return "até apertar lap"
         }
@@ -105,7 +114,76 @@ struct StructuredWorkout: Codable, Hashable {
         case "cooldown": return "Desaq. \(base)"
         case "recovery": return "\(base) trote"
         case "rest": return "\(base) parado"
+        case "exercise": return "\(base) \(Exercises.label(s.exercise) ?? s.notes ?? "exercício")"
         default: return base
         }
+    }
+}
+
+/// pt-BR names of the strength exercises. Mirrors @run/core/exercises — keep in step.
+enum Exercises {
+    static let labels: [String: String] = [
+        "push_up": "Flexão",
+        "knee_push_up": "Flexão com joelhos",
+        "incline_push_up": "Flexão inclinada",
+        "wide_push_up": "Flexão aberta",
+        "diamond_push_up": "Flexão diamante",
+        "pike_push_up": "Flexão pike",
+        "shoulder_tap_push_up": "Flexão com toque no ombro",
+        "bench_dip": "Tríceps na cadeira",
+        "superman": "Super-homem",
+        "squat": "Agachamento",
+        "sumo_squat": "Agachamento sumô",
+        "jump_squat": "Agachamento com salto",
+        "pistol_squat": "Agachamento pistol",
+        "wall_sit": "Cadeirinha na parede",
+        "lunge": "Afundo",
+        "walking_lunge": "Afundo caminhando",
+        "side_lunge": "Afundo lateral",
+        "curtsy_lunge": "Afundo cruzado",
+        "jump_lunge": "Afundo com salto",
+        "step_up": "Subida no degrau",
+        "glute_bridge": "Ponte de glúteo",
+        "single_leg_glute_bridge": "Ponte unilateral",
+        "calf_raise": "Panturrilha em pé",
+        "single_leg_calf_raise": "Panturrilha unilateral",
+        "side_leg_raise": "Abdução deitado",
+        "fire_hydrant": "Fire hydrant",
+        "plank": "Prancha",
+        "side_plank": "Prancha lateral",
+        "plank_shoulder_tap": "Prancha com toque no ombro",
+        "mountain_climber": "Escalador",
+        "crunch": "Abdominal",
+        "bicycle_crunch": "Abdominal bicicleta",
+        "reverse_crunch": "Abdominal reverso",
+        "flutter_kicks": "Tesoura (flutter kick)",
+        "hollow_rock": "Hollow rock",
+        "sit_up": "Abdominal completo",
+        "v_up": "Canivete (V-up)",
+        "russian_twist": "Russian twist",
+        "leg_raise": "Elevação de pernas",
+        "dead_bug": "Dead bug",
+        "bird_dog": "Perdigueiro (bird dog)",
+        "burpee": "Burpee",
+        "squat_thrust": "Burpee sem flexão",
+        "jumping_jack": "Polichinelo",
+        "squat_jack": "Polichinelo agachado",
+        "star_jump": "Salto estrela",
+        "skater": "Patinador",
+        "high_knees": "Skipping alto",
+        "bear_crawl": "Caminhada do urso",
+        "inchworm": "Inchworm",
+        "leg_swings": "Balanço de pernas",
+        "arm_circles": "Círculos de braço",
+        "cat_cow": "Gato-vaca",
+        "hip_flexor_stretch": "Alongamento flexor do quadril",
+        "hamstring_stretch": "Alongamento posterior",
+        "calf_stretch": "Alongamento panturrilha",
+        "pigeon_stretch": "Pombo (pigeon)",
+    ]
+
+    static func label(_ key: String?) -> String? {
+        guard let key else { return nil }
+        return labels[key] ?? key.replacingOccurrences(of: "_", with: " ")
     }
 }

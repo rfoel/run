@@ -2,11 +2,23 @@
 // steps with pace or heart-rate targets. Types only, so the web can share them
 // without pulling in the Garmin client.
 
-export type StepKind = "warmup" | "run" | "recovery" | "cooldown" | "rest";
+/**
+ * "exercise" is one set of a strength exercise (push-ups, a plank hold…); the
+ * rest are running steps. Strength workouts use warmup / exercise / rest /
+ * cooldown.
+ */
+export type StepKind =
+  | "warmup"
+  | "run"
+  | "recovery"
+  | "cooldown"
+  | "rest"
+  | "exercise";
 
 export type Duration =
   | { kind: "time"; seconds: number }
   | { kind: "distance"; meters: number }
+  | { kind: "reps"; reps: number }
   | { kind: "lap" };
 
 export type StepSpec = {
@@ -26,6 +38,8 @@ export type StepSpec = {
   /** Explicit heart-rate band in bpm, instead of a zone. */
   hrLowBpm?: number;
   hrHighBpm?: number;
+  /** Strength exercise, a key of EXERCISES in ./exercises.ts (e.g. "push_up"). */
+  exercise?: string;
   notes?: string;
 };
 
@@ -42,5 +56,7 @@ export type WorkoutElement = Partial<StepSpec> & {
 export type StructuredWorkout = {
   name: string;
   description?: string;
+  /** Which kind of watch workout this is. Default: running. */
+  sport?: "running" | "strength";
   elements: WorkoutElement[];
 };

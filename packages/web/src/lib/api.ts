@@ -91,7 +91,8 @@ export type PlannedRunType =
   | "tempo"
   | "interval"
   | "race"
-  | "recovery";
+  | "recovery"
+  | "strength";
 
 /** "partial": a run was linked but covered under 80% of the planned volume. */
 export type PlannedRunStatus = "planned" | "done" | "partial" | "skipped";

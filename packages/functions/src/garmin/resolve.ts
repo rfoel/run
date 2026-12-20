@@ -29,7 +29,29 @@ function titled(plan: PlannedRun, sw: StructuredWorkout): StructuredWorkout {
     ...sw,
     name: planTitle(plan),
     description: plan.notes ?? sw.description,
+    sport: plan.type === "strength" ? "strength" : sw.sport,
   };
+}
+
+/**
+ * A strength plan without steps: one open set the athlete ends with the lap
+ * button (or after the planned time), so it still lands on the watch as a
+ * strength workout. The run interpreter knows nothing about exercises.
+ */
+function bareStrengthWorkout(plan: PlannedRun): StructuredWorkout {
+  return titled(plan, {
+    name: planTitle(plan),
+    sport: "strength",
+    elements: [
+      {
+        kind: "exercise",
+        duration: plan.durationSec
+          ? { kind: "time", seconds: plan.durationSec }
+          : { kind: "lap" },
+        notes: plan.notes,
+      },
+    ],
+  });
 }
 
 /**
@@ -45,6 +67,9 @@ export async function resolvePlanWorkout(
   // A coach-authored workout is the source of truth: never re-interpret it.
   if (plan.workout && plan.workoutAuthored) {
     return titled(plan, plan.workout);
+  }
+  if (plan.type === "strength") {
+    return plan.workout ? titled(plan, plan.workout) : bareStrengthWorkout(plan);
   }
   const hash = workoutHash(plan);
   if (plan.workout && plan.workoutHash === hash) {

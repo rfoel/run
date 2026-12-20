@@ -40,6 +40,7 @@ packages/
     fitness.ts            aerobic trend (pace at a fixed heart rate)
     weeks.ts              Monday-start week arithmetic
     workoutText.ts        structured workout -> pt-BR text, total distance
+    exercises.ts          no-equipment strength exercises -> Garmin exercise catalog
     stats.ts              week/month/year/total scopes
     track.ts              samples -> metrics, splits, polyline, chart series
     workout.ts            per-activity chart series, analysis, device extras

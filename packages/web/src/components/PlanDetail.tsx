@@ -7,6 +7,7 @@ import {
   WatchIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
+import { exerciseLabel } from "@run/core/exercises";
 import { durationText, targetText, workoutDistance } from "@run/core/workoutText";
 import type { StepSpec } from "@run/core/workoutTypes";
 import { cn } from "cn";
@@ -23,7 +24,7 @@ import {
   PlanStatusTag,
 } from "./PlanStatus.tsx";
 import { Skeleton } from "./Skeleton.tsx";
-import { PLAN_TYPE_LABELS, TypeBadge } from "./TypeBadge.tsx";
+import { garminWorkoutUrl, PLAN_TYPE_LABELS, TypeBadge } from "./TypeBadge.tsx";
 
 /**
  * One planned session: the target, the structured steps, the coach's notes
@@ -121,7 +122,7 @@ function Hero({ plan }: { plan: PlannedRun }) {
           )}
           {plan.garminWorkoutId && !ran && (
             <a
-              href={`https://connect.garmin.com/app/workout/${plan.garminWorkoutId}?workoutType=running`}
+              href={garminWorkoutUrl(plan)}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -191,7 +192,8 @@ function Actual({ plan }: { plan: PlannedRun }) {
   }
   if (c?.rpe != null) tiles.push({ label: "RPE", value: `${c.rpe}` });
 
-  const source = plan.actualSource;
+  // A strength session isn't stored as an activity, so there's no page to open.
+  const source = plan.type === "strength" ? undefined : plan.actualSource;
   const externalId = plan.actualExternalId;
 
   return (
@@ -294,8 +296,9 @@ const STEP_LABEL: Record<StepSpec["kind"], string> = {
   warmup: "Aquecimento",
   run: "Corrida",
   recovery: "Trote",
-  rest: "Parado",
+  rest: "Descanso",
   cooldown: "Desaquecimento",
+  exercise: "Exercício",
 };
 
 // Monochrome, loud to quiet: the work stands out, the filler recedes.
@@ -305,10 +308,15 @@ const STEP_BAR: Record<StepSpec["kind"], string> = {
   cooldown: "bg-foreground/40",
   recovery: "bg-foreground/15",
   rest: "bg-foreground/15",
+  exercise: "bg-foreground",
 };
 
 function StepRow({ step }: { step: StepSpec }) {
   const target = targetText(step);
+  const label =
+    step.kind === "exercise"
+      ? (exerciseLabel(step.exercise) ?? STEP_LABEL.exercise)
+      : STEP_LABEL[step.kind];
   return (
     <li className="flex items-stretch gap-3">
       <span className={cn("w-1 shrink-0 rounded-full", STEP_BAR[step.kind])} />
@@ -316,7 +324,7 @@ function StepRow({ step }: { step: StepSpec }) {
         <div className="flex items-baseline justify-between gap-3">
           <div className="min-w-0">
             <span className="block text-xs text-muted-foreground">
-              {STEP_LABEL[step.kind]}
+              {label}
             </span>
             <span className="font-semibold tabular-nums">
               {durationText(step.duration)}
@@ -327,7 +335,7 @@ function StepRow({ step }: { step: StepSpec }) {
           )}
         </div>
         {step.notes &&
-          step.notes.toLowerCase() !== STEP_LABEL[step.kind].toLowerCase() && (
+          step.notes.toLowerCase() !== label.toLowerCase() && (
           <p className="mt-1 text-sm text-muted-foreground">{step.notes}</p>
         )}
       </div>

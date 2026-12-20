@@ -5,6 +5,7 @@ import {
 } from "@run/core/activity";
 import { bestEffortsFor } from "@run/core/bestEfforts";
 import { linkActivityToPlan, planTitle, updatePlan } from "@run/core/plan";
+import { USER_ID } from "@run/core/user";
 import { putChartSeries, putExtras } from "@run/core/workout";
 import { buildChartSeries } from "@run/core/track";
 import {
@@ -18,6 +19,8 @@ import {
   garminStartEpochSec,
   getValidAccessToken,
   isGarminRun,
+  isGarminStrength,
+  type GarminActivitySummary,
 } from "@run/core/garmin";
 import { garminExtras, garminMetrics } from "@run/core/parsers/garmin";
 import { enqueueAnalysis } from "../lib/analyze-queue.ts";
@@ -61,6 +64,29 @@ export async function ingestGarminExtras(
 }
 
 /**
+ * Mark the day's strength plan done with a Garmin strength/HIIT session. The
+ * session itself isn't stored (activities are runs only), so the plan keeps
+ * only its snapshot: time, heart rate and name. Returns whether a plan matched.
+ */
+async function linkStrengthSession(
+  summary: GarminActivitySummary,
+): Promise<boolean> {
+  const startDate = summary.startTimeLocal.replace(" ", "T");
+  const plan = await linkActivityToPlan({
+    source: "garmin",
+    externalId: String(summary.activityId),
+    userId: USER_ID,
+    startDate,
+    name: summary.activityName ?? "Força",
+    sportType: summary.activityType.typeKey,
+    distance: 0,
+    movingTime: summary.movingDuration ?? summary.duration,
+    avgHr: summary.averageHR ?? undefined,
+  });
+  return !!plan;
+}
+
+/**
  * Pull recent runs from Garmin Connect. The unofficial API has no webhook, so
  * ingestion is polled — from the app's sync button and from the scheduled cron
  * (see infra/cron.ts). Newest-first paging stops once we pass the lookback
@@ -95,6 +121,16 @@ export async function syncGarmin(days = 30): Promise<SyncResult> {
       const startEpochSec = garminStartEpochSec(summary.startTimeGMT);
       // List is newest-first, so once we cross the window we're done.
       if (startEpochSec < cutoff) break outer;
+      if (isGarminStrength(summary.activityType.typeKey)) {
+        // Not a run: nothing to import, but it can fulfil a strength plan.
+        try {
+          if (await linkStrengthSession(summary)) result.linked++;
+          else result.skipped++;
+        } catch (e) {
+          result.errors.push(`${summary.activityId}: ${(e as Error).message}`);
+        }
+        continue;
+      }
       if (!isGarminRun(summary.activityType.typeKey)) {
         result.skipped++;
         continue;

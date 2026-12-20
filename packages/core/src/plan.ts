@@ -16,7 +16,16 @@ export type PlannedRunType =
   | "tempo"
   | "interval"
   | "race"
-  | "recovery";
+  | "recovery"
+  // A no-equipment strength session (push-ups, core…), not a run.
+  | "strength";
+
+/** Garmin activity types that fulfil a strength plan rather than a run. */
+const STRENGTH_SPORTS = new Set(["strength_training", "hiit", "indoor_cardio"]);
+
+/** Whether an activity is a strength session (vs a run), by its sport type. */
+export const isStrengthActivity = (a: { sportType?: string }) =>
+  !!a.sportType && STRENGTH_SPORTS.has(a.sportType);
 
 // "partial": a run was linked but covered under 80% of the planned volume.
 export type PlannedRunStatus = "planned" | "done" | "partial" | "skipped";
@@ -234,6 +243,7 @@ type ActivityLike = {
   userId: string;
   startDate: string;
   name: string;
+  sportType?: string;
   distance: number;
   movingTime: number;
   avgHr?: number;
@@ -258,7 +268,10 @@ export function volumePct(
  */
 export function bestPlanFor(
   plans: PlannedRun[],
-  activity: Pick<ActivityLike, "source" | "externalId" | "distance" | "movingTime">,
+  activity: Pick<
+    ActivityLike,
+    "source" | "externalId" | "distance" | "movingTime" | "sportType"
+  >,
 ): PlannedRun | undefined {
   const linked = plans.find(
     (p) =>
@@ -266,7 +279,11 @@ export function bestPlanFor(
       p.actualExternalId === activity.externalId,
   );
   if (linked) return linked;
-  const open = plans.filter((p) => p.status === "planned");
+  // Runs fulfil run plans, strength sessions fulfil strength plans.
+  const strength = isStrengthActivity(activity);
+  const open = plans.filter(
+    (p) => p.status === "planned" && (p.type === "strength") === strength,
+  );
   const distanceTo = (p: PlannedRun) => {
     const pct = volumePct(p, activity);
     return pct == null ? 1 : Math.abs(Math.log(Math.max(pct, 0.01)));
@@ -352,6 +369,7 @@ const TYPE_LABEL: Record<PlannedRunType, string> = {
   interval: "Intervals",
   race: "Race",
   recovery: "Recovery",
+  strength: "Força",
 };
 
 function shortenNotes(notes: string): string {

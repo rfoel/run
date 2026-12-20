@@ -8,6 +8,7 @@
     "./bestEfforts": "./src/bestEfforts.ts",
     "./block": "./src/block.ts",
     "./db": "./src/db.ts",
+    "./exercises": "./src/exercises.ts",
     "./fitness": "./src/fitness.ts",
     "./garmin": "./src/garmin.ts",
     "./heatmap": "./src/heatmap.ts",
