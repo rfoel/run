@@ -191,13 +191,27 @@ private struct StepRow: View {
     let step: WorkoutStep
 
     var body: some View {
-        HStack(spacing: 10) {
-            Capsule().fill(color).frame(width: 4, height: 32)
+        HStack(alignment: .top, spacing: 10) {
+            Capsule().fill(color).frame(width: 4).frame(minHeight: 32)
             VStack(alignment: .leading, spacing: 0) {
                 Text(label).font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1)
                 Text(StructuredWorkout.durationText(step.duration))
                     .font(.subheadline.weight(.semibold).monospacedDigit())
+                if let how = Exercises.how(step.exercise) {
+                    Text(how)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 2)
+                    if let key = step.exercise, let url = Exercises.videoURL(key) {
+                        Link(destination: url) {
+                            Label("ver vídeo", systemImage: "play.rectangle")
+                                .font(.footnote.weight(.semibold))
+                        }
+                        .padding(.top, 2)
+                    }
+                }
             }
             Spacer(minLength: 0)
             if let target = StructuredWorkout.targetText(step) {

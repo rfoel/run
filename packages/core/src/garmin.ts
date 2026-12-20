@@ -897,7 +897,9 @@ export function buildStructuredWorkout(
       stepOrder: stepId,
       stepType: STEP_TYPE[s.kind],
       childStepId,
-      description: s.notes ?? null,
+      // Without a cue from the coach, how to do the move: workouts pushed
+      // through the API get no exercise animations on the watch.
+      description: s.notes ?? ex?.how ?? null,
       ...endCondition(s.duration),
       ...specTarget(s, margin),
       // The watch names the move and counts its reps from these.
