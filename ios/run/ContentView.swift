@@ -6,6 +6,7 @@ enum AppTab: Hashable {
 
 struct ContentView: View {
     @Environment(Store.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab: AppTab = {
         #if DEBUG
         // `-tab plan|summary|search` opens on that tab, for screenshots.
@@ -45,6 +46,16 @@ struct ContentView: View {
         .task {
             // The accessory needs the plan on launch, whatever tab is open.
             if !store.loadedPlan { await store.loadPlan() }
+        }
+        .onChange(of: scenePhase) { old, phase in
+            // Back from the background: the coach may have changed the plan
+            // and the watch synced runs since the app last loaded.
+            guard phase == .active, old == .background else { return }
+            Task {
+                async let plan: Void = store.loadPlan()
+                async let feed: Void = store.loadFeed()
+                _ = await (plan, feed)
+            }
         }
     }
 }
