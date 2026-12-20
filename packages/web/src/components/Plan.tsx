@@ -120,10 +120,14 @@ export default function Plan({ unlocked }: { unlocked: boolean }) {
     );
   }
 
-  const visible = hideDone ? items.filter((p) => p.status !== "done") : items;
+  // Done and skipped workouts are behind you; hiding both keeps the current
+  // one at the top.
+  const isPast = (p: PlannedRun) =>
+    p.status === "done" || p.status === "skipped";
+  const visible = hideDone ? items.filter((p) => !isPast(p)) : items;
   const byWeek = groupByWeek(visible, today);
   const volume = weeklyVolume(items);
-  const doneCount = items.filter((p) => p.status === "done").length;
+  const doneCount = items.filter(isPast).length;
   // The one volt highlight on the page: the next workout still to run.
   const next = items
     .filter((p) => p.status === "planned" && p.date >= today)
@@ -144,8 +148,8 @@ export default function Plan({ unlocked }: { unlocked: boolean }) {
           >
             {hideDone ? <EyeIcon /> : <EyeSlashIcon />}
             {hideDone
-              ? `Mostrar feitos${doneCount > 0 ? ` (${doneCount})` : ""}`
-              : "Ocultar feitos"}
+              ? `Mostrar feitos e pulados${doneCount > 0 ? ` (${doneCount})` : ""}`
+              : "Ocultar feitos e pulados"}
           </Button>
           {unlocked && (
             <Button
@@ -195,7 +199,7 @@ export default function Plan({ unlocked }: { unlocked: boolean }) {
             onClick={() => setHideDone(false)}
             className="font-semibold text-foreground underline underline-offset-4 hover:no-underline"
           >
-            Mostrar feitos
+            Mostrar feitos e pulados
           </button>
         </p>
       )}
