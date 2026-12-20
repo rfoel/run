@@ -35,7 +35,8 @@ export default function ExerciseViewer({
   onBack,
 }: {
   exerciseKey: string;
-  onBack: () => void;
+  /** Absent when embedded (the iPhone app's sheet has its own title bar). */
+  onBack?: () => void;
 }) {
   const ex = exercise(exerciseKey);
   const mount = useRef<HTMLDivElement>(null);
@@ -213,21 +214,23 @@ export default function ExerciseViewer({
   return (
     <section className="flex flex-col gap-6">
       {ex && <title>{`${ex.label} · run`}</title>}
-      <div className="flex items-center gap-2">
-        <Button
-          variant="ghost"
-          size="icon-lg"
-          onClick={onBack}
-          aria-label="voltar"
-          title="voltar"
-          className="-ml-2"
-        >
-          <ArrowLeftIcon className="size-5" />
-        </Button>
-        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-          {ex?.label ?? exerciseKey}
-        </h1>
-      </div>
+      {onBack && (
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            onClick={onBack}
+            aria-label="voltar"
+            title="voltar"
+            className="-ml-2"
+          >
+            <ArrowLeftIcon className="size-5" />
+          </Button>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            {ex?.label ?? exerciseKey}
+          </h1>
+        </div>
+      )}
 
       <div className="relative overflow-hidden rounded-2xl bg-white">
         <div

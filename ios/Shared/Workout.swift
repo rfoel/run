@@ -194,9 +194,10 @@ enum Exercises {
     /// Exercises with a 3D animation on the site (tools/exercises/build.py).
     static let animated = Set(all.keys)
 
-    /// The site's looping 3D animation of the move, when there is one.
+    /// The site's looping 3D animation of the move, without the site's chrome,
+    /// for the in-app viewer.
     static func viewerURL(_ key: String) -> URL? {
-        animated.contains(key) ? URL(string: "https://run.rfoel.dev/exercicios/\(key)") : nil
+        animated.contains(key) ? URL(string: "https://run.rfoel.dev/exercicios/\(key)?embed") : nil
     }
 
     /// A still of the move, shown next to the step.

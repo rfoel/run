@@ -114,6 +114,8 @@ export default function App() {
   }, []);
 
   const activeTab = activeTabFor(location.pathname);
+  // ?embed: shown inside the iPhone app (an exercise's 3D view), no site chrome.
+  const embed = new URLSearchParams(location.search).has("embed");
   // Big NRC-style title on the tab roots only, not on a workout's detail.
   const isTabRoot = TAB_ORDER.some((t) => location.pathname === TABS[t].path);
 
@@ -123,10 +125,20 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-full overflow-x-clip pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-32">
+    <div
+      className={cn(
+        "min-h-full overflow-x-clip",
+        !embed && "pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-32",
+      )}
+    >
       {/* No top bar: navigation floats at the bottom and the lock in the top
           corner. */}
-      <main className="mx-auto max-w-5xl px-4 pt-[calc(env(safe-area-inset-top)+2rem)] pb-10 sm:px-6 md:pt-14">
+      <main
+        className={cn(
+          "mx-auto max-w-5xl px-4 pb-10 sm:px-6",
+          embed ? "pt-4" : "pt-[calc(env(safe-area-inset-top)+2rem)] md:pt-14",
+        )}
+      >
         {isTabRoot && (
           <>
             {/* React hoists this into <head>; the detail page sets its own. */}
@@ -140,57 +152,61 @@ export default function App() {
           <Outlet />
         </UnlockContext.Provider>
       </main>
-      {/* A floating, translucent dock on every screen size; the page scrolls
-          under it. Phones get a full-width tab bar, wider screens a compact
-          pill with icon and label side by side. */}
-      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:pb-6">
-        <div className="mx-auto max-w-md md:max-w-fit">
-          <div className={cn(GLASS, "grid grid-cols-5 gap-1 p-1.5 md:flex md:p-2")}>
-            {TAB_ORDER.map((t) => {
-              const { label, Icon, path } = TABS[t];
-              const selected = t === activeTab;
-              return (
-                <Link
-                  key={t}
-                  to={path}
-                  viewTransition
-                  aria-current={selected ? "page" : undefined}
-                  className={
-                    "flex flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-semibold transition-colors md:flex-row md:gap-2 md:px-5 md:py-2.5 md:text-sm " +
-                    (selected
-                      ? "bg-foreground/10 text-foreground"
-                      : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground active:bg-foreground/5")
-                  }
-                >
-                  <Icon
-                    className="size-[22px] md:size-5"
-                    weight={selected ? "fill" : "regular"}
-                  />
-                  {label}
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </nav>
-      {/* The lock: a small glass bubble floating in the top corner. */}
-      <button
-        type="button"
-        onClick={unlocked ? lock : () => setUnlockOpen(true)}
-        title={unlocked ? "Trancar (limpa senha)" : "Destrancar ações de escrita"}
-        aria-label={unlocked ? "Trancar" : "Destrancar"}
-        className={cn(
-          GLASS,
-          "fixed top-[calc(env(safe-area-inset-top)+0.75rem)] right-3 z-30 flex size-10 items-center justify-center transition-colors hover:bg-foreground/5 md:top-6 md:right-6",
-          unlocked ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-        )}
-      >
-        {unlocked ? (
-          <LockOpenIcon className="size-[18px]" weight="bold" />
-        ) : (
-          <LockIcon className="size-[18px]" />
-        )}
-      </button>
+      {!embed && (
+        <>
+          {/* A floating, translucent dock on every screen size; the page scrolls
+              under it. Phones get a full-width tab bar, wider screens a compact
+              pill with icon and label side by side. */}
+          <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:pb-6">
+            <div className="mx-auto max-w-md md:max-w-fit">
+              <div className={cn(GLASS, "grid grid-cols-5 gap-1 p-1.5 md:flex md:p-2")}>
+                {TAB_ORDER.map((t) => {
+                  const { label, Icon, path } = TABS[t];
+                  const selected = t === activeTab;
+                  return (
+                    <Link
+                      key={t}
+                      to={path}
+                      viewTransition
+                      aria-current={selected ? "page" : undefined}
+                      className={
+                        "flex flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-semibold transition-colors md:flex-row md:gap-2 md:px-5 md:py-2.5 md:text-sm " +
+                        (selected
+                          ? "bg-foreground/10 text-foreground"
+                          : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground active:bg-foreground/5")
+                      }
+                    >
+                      <Icon
+                        className="size-[22px] md:size-5"
+                        weight={selected ? "fill" : "regular"}
+                      />
+                      {label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          </nav>
+          {/* The lock: a small glass bubble floating in the top corner. */}
+          <button
+            type="button"
+            onClick={unlocked ? lock : () => setUnlockOpen(true)}
+            title={unlocked ? "Trancar (limpa senha)" : "Destrancar ações de escrita"}
+            aria-label={unlocked ? "Trancar" : "Destrancar"}
+            className={cn(
+              GLASS,
+              "fixed top-[calc(env(safe-area-inset-top)+0.75rem)] right-3 z-30 flex size-10 items-center justify-center transition-colors hover:bg-foreground/5 md:top-6 md:right-6",
+              unlocked ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {unlocked ? (
+              <LockOpenIcon className="size-[18px]" weight="bold" />
+            ) : (
+              <LockIcon className="size-[18px]" />
+            )}
+          </button>
+        </>
+      )}
       <ScrollRestoration />
       <UnlockDialog
         open={unlockOpen}
@@ -267,13 +283,18 @@ export function PlanDetailRoute() {
 export function ExerciseRoute() {
   const { key } = useParams();
   const navigate = useNavigate();
+  const embed = new URLSearchParams(useLocation().search).has("embed");
   if (!key) return <Navigate to="/plano" replace />;
   return (
     <Suspense fallback={null}>
       <ExerciseViewer
         exerciseKey={key}
         // Opened straight from the iPhone app there is no page to go back to.
-        onBack={() => (window.history.length > 1 ? navigate(-1) : navigate("/plano"))}
+        onBack={
+          embed
+            ? undefined
+            : () => (window.history.length > 1 ? navigate(-1) : navigate("/plano"))
+        }
       />
     </Suspense>
   );

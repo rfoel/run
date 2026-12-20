@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 /// One planned session: the target, the structured steps, the coach's notes
 /// and, once run, how it went with a link to the activity.
@@ -189,20 +190,25 @@ private struct StepsCard: View {
 
 private struct StepRow: View {
     let step: WorkoutStep
+    @State private var showing3D = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Capsule().fill(color).frame(width: 4).frame(minHeight: 32)
             if let key = step.exercise, let img = Exercises.thumbnailURL(key),
                let url = Exercises.viewerURL(key) {
-                // A still of the move; tapping opens it in 3D on the site.
-                Link(destination: url) {
+                // A still of the move; tapping opens it in 3D, in the app.
+                Button { showing3D = true } label: {
                     AsyncImage(url: img) { $0.resizable().scaledToFill() } placeholder: { Color.white }
                         .frame(width: 72, height: 72)
                         .background(Color.white)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("\(label) em 3D")
+                .sheet(isPresented: $showing3D) {
+                    ExerciseSheet(title: label, url: url)
+                }
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(label).font(.caption).foregroundStyle(.secondary)
@@ -242,4 +248,40 @@ private struct StepRow: View {
         default: .volt
         }
     }
+}
+
+/// An exercise's 3D animation: the site's viewer, embedded.
+private struct ExerciseSheet: View {
+    let title: String
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            WebView(url: url)
+                .ignoresSafeArea(edges: .bottom)
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("OK") { dismiss() }
+                    }
+                }
+        }
+    }
+}
+
+private struct WebView: UIViewRepresentable {
+    let url: URL
+
+    func makeUIView(context: Context) -> WKWebView {
+        let view = WKWebView()
+        view.isOpaque = false
+        view.backgroundColor = .black
+        view.scrollView.backgroundColor = .black
+        view.load(URLRequest(url: url))
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {}
 }
