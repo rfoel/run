@@ -7,12 +7,7 @@ import {
   WatchIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
-import {
-  ANIMATED_EXERCISES,
-  exercise,
-  exerciseLabel,
-  exerciseVideoUrl,
-} from "@run/core/exercises";
+import { ANIMATED_EXERCISES, exercise, exerciseLabel } from "@run/core/exercises";
 import { durationText, targetText, workoutDistance } from "@run/core/workoutText";
 import type { StepSpec } from "@run/core/workoutTypes";
 import { cn } from "cn";
@@ -325,6 +320,24 @@ function StepRow({ step }: { step: StepSpec }) {
   return (
     <li className="flex items-stretch gap-3">
       <span className={cn("w-1 shrink-0 rounded-full", STEP_BAR[step.kind])} />
+      {step.exercise && ANIMATED_EXERCISES.has(step.exercise) && (
+        // A still of the move; tapping opens it in 3D.
+        <Link
+          to={`/exercicios/${step.exercise}`}
+          viewTransition
+          aria-label={`${label} em 3D`}
+          className="size-20 shrink-0 self-start overflow-hidden rounded-xl bg-white"
+        >
+          <img
+            src={`/exercises/${step.exercise}.png`}
+            alt=""
+            width={80}
+            height={80}
+            loading="lazy"
+            className="size-full object-cover"
+          />
+        </Link>
+      )}
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
           <div className="min-w-0">
@@ -345,28 +358,7 @@ function StepRow({ step }: { step: StepSpec }) {
         )}
         {step.exercise && exercise(step.exercise) && (
           <p className="mt-1 text-sm text-muted-foreground">
-            {exercise(step.exercise)!.how}{" "}
-            <a
-              href={exerciseVideoUrl(step.exercise)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-0.5 font-semibold text-foreground underline-offset-2 hover:underline"
-            >
-              ver vídeo
-              <ArrowSquareOutIcon className="size-3" />
-            </a>
-            {ANIMATED_EXERCISES.has(step.exercise!) && (
-              <>
-                {" · "}
-                <Link
-                  to={`/exercicios/${step.exercise}`}
-                  viewTransition
-                  className="font-semibold text-foreground underline-offset-2 hover:underline"
-                >
-                  ver em 3D
-                </Link>
-              </>
-            )}
+            {exercise(step.exercise)!.how}
           </p>
         )}
       </div>

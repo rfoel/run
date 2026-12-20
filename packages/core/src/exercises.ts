@@ -94,10 +94,10 @@ export function exercise(key: string | undefined): Exercise | undefined {
   return key && key in EXERCISES ? EXERCISES[key as ExerciseKey] : undefined;
 }
 
-/** A YouTube search for the move, to see it done. */
 /**
  * Exercises with a 3D animation in /exercises/ybot.glb (clip named by key),
- * built by tools/exercises/build.py. Shown at /exercicios/:key.
+ * with a still at /exercises/<key>.png, built by tools/exercises/build.py.
+ * Shown at /exercicios/:key.
  */
 export const ANIMATED_EXERCISES: ReadonlySet<string> = new Set([
   "squat",
@@ -107,11 +107,6 @@ export const ANIMATED_EXERCISES: ReadonlySet<string> = new Set([
   "cat_cow",
   "lunge",
 ]);
-
-export function exerciseVideoUrl(key: string): string {
-  const q = `${exerciseLabel(key)} exercício como fazer`;
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
-}
 
 /** pt-BR name of an exercise key, or the key itself when unknown. */
 export function exerciseLabel(key: string | undefined): string | undefined {

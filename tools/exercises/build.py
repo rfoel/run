@@ -3,7 +3,11 @@ Animate the Mixamo Y Bot through each no-equipment exercise and export one
 GLB with every exercise as a looping animation, for the 3D viewer.
 
   /Applications/Blender.app/Contents/MacOS/Blender -b --python tools/exercises/build.py -- \
-      [--only squat,push_up] [--render /tmp/ex-previews]
+      [--only squat,push_up] [--render /tmp/ex-previews] [--thumbs]
+
+--thumbs also renders a small square still per exercise
+(packages/web/public/exercises/<key>.png), the thumbnail shown next to each
+step in the plan; tapping it opens the 3D viewer.
 
 The model (tools/exercises/ybot.fbx, downloaded from mixamo.com: Y Bot, FBX
 Binary, T-pose) stays out of git: Mixamo's license allows shipping it inside
@@ -34,6 +38,11 @@ FPS = 30
 argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 ONLY = None
 RENDER = None
+THUMBS = "--thumbs" in argv
+THUMB_PX = 320
+# Which moment of the loop shows the move best (default: halfway, the bottom
+# of a squat or the top of a bridge).
+THUMB_AT = {"cat_cow": 0.25, "lunge": 0.25, "plank": 0.0}
 for i, a in enumerate(argv):
     if a == "--only":
         ONLY = set(argv[i + 1].split(","))
@@ -553,3 +562,66 @@ if not ONLY:
         export_yup=True,
     )
     print(f"exported {OUT} ({os.path.getsize(OUT) // 1024} KB)")
+
+# --- thumbnails ---------------------------------------------------------------
+
+if THUMBS:
+    scene.render.engine = "BLENDER_WORKBENCH"
+    sh = scene.display.shading
+    sh.light = "STUDIO"
+    sh.color_type = "SINGLE"
+    sh.single_color = (0.58, 0.58, 0.6)
+    sh.show_cavity = True
+    scene.render.resolution_x = THUMB_PX
+    scene.render.resolution_y = THUMB_PX
+    scene.render.resolution_percentage = 100
+    scene.render.film_transparent = False
+    world = bpy.data.worlds.new("thumb")
+    world.color = (1, 1, 1)
+    scene.world = world
+    scene.view_settings.view_transform = "Standard"
+    cam_data = bpy.data.cameras.new("thumb")
+    cam_data.type = "ORTHO"
+    cam = bpy.data.objects.new("thumb", cam_data)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    # Front-right and a little above, like the viewer's starting camera.
+    view = Vector((0.62, -0.78, 0.42)).normalized()
+    cam.rotation_euler = (-view).to_track_quat("-Z", "Y").to_euler()
+    basis = cam.rotation_euler.to_matrix()  # matrix_world isn't updated yet
+    right = basis @ Vector((1, 0, 0))
+    up = basis @ Vector((0, 1, 0))
+
+    def corners(frame: int):
+        scene.frame_set(frame)
+        dg = bpy.context.evaluated_depsgraph_get()
+        for m in meshes:
+            ev = m.evaluated_get(dg)
+            me = ev.to_mesh()
+            for v in list(me.vertices)[::7]:
+                yield ev.matrix_world @ v.co
+            ev.to_mesh_clear()
+
+    for key, frames in baked.items():
+        for t in arm.animation_data.nla_tracks:
+            t.mute = t.name != key
+        n = len(frames) - 1
+        # Frame the pose itself, in the camera's plane.
+        at = round(THUMB_AT.get(key, 0.5) * n)
+        pts = list(corners(at))
+        xs = [p.dot(right) for p in pts]
+        ys = [p.dot(up) for p in pts]
+        cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        cam_data.ortho_scale = max(max(xs) - min(xs), max(ys) - min(ys)) * 1.12
+        centre = right * cx + up * cy
+        cam.location = centre + view * 6
+        scene.frame_set(at)
+        out = os.path.join(os.path.dirname(OUT), f"{key}.png")
+        scene.render.image_settings.file_format = "PNG"
+        scene.render.image_settings.color_mode = "RGB"
+        scene.render.image_settings.compression = 100
+        scene.render.filepath = out
+        bpy.ops.render.render(write_still=True)
+        print(f"thumb {out} ({os.path.getsize(out) // 1024} KB)")
+    for t in arm.animation_data.nla_tracks:
+        t.mute = False

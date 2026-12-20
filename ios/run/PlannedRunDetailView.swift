@@ -193,6 +193,17 @@ private struct StepRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Capsule().fill(color).frame(width: 4).frame(minHeight: 32)
+            if let key = step.exercise, let img = Exercises.thumbnailURL(key),
+               let url = Exercises.viewerURL(key) {
+                // A still of the move; tapping opens it in 3D on the site.
+                Link(destination: url) {
+                    AsyncImage(url: img) { $0.resizable().scaledToFill() } placeholder: { Color.white }
+                        .frame(width: 72, height: 72)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .accessibilityLabel("\(label) em 3D")
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Text(label).font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -204,22 +215,6 @@ private struct StepRow: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 2)
-                    if let key = step.exercise {
-                        HStack(spacing: 16) {
-                            if let url = Exercises.viewerURL(key) {
-                                Link(destination: url) {
-                                    Label("ver em 3D", systemImage: "rotate.3d")
-                                }
-                            }
-                            if let url = Exercises.videoURL(key) {
-                                Link(destination: url) {
-                                    Label("ver vídeo", systemImage: "play.rectangle")
-                                }
-                            }
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .padding(.top, 2)
-                    }
                 }
             }
             Spacer(minLength: 0)

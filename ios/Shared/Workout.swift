@@ -199,10 +199,8 @@ enum Exercises {
         animated.contains(key) ? URL(string: "https://run.rfoel.dev/exercicios/\(key)") : nil
     }
 
-    /// A YouTube search for the move, to see it done.
-    static func videoURL(_ key: String) -> URL? {
-        var c = URLComponents(string: "https://www.youtube.com/results")!
-        c.queryItems = [URLQueryItem(name: "search_query", value: "\(label(key) ?? key) exercício como fazer")]
-        return c.url
+    /// A still of the move, shown next to the step.
+    static func thumbnailURL(_ key: String) -> URL? {
+        animated.contains(key) ? URL(string: "https://run.rfoel.dev/exercises/\(key).png") : nil
     }
 }
