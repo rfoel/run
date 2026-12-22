@@ -80,7 +80,9 @@ async function linkStrengthSession(
     name: summary.activityName ?? "Força",
     sportType: summary.activityType.typeKey,
     distance: 0,
-    movingTime: summary.movingDuration ?? summary.duration,
+    // Timer time, not movingDuration: rests and holds (plank) count as still
+    // on the watch but are part of the planned session.
+    movingTime: summary.duration,
     avgHr: summary.averageHR ?? undefined,
   });
   return !!plan;
